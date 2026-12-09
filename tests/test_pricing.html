@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+  <meta charset="UTF-8">
+  <title>Indigo PRO Pricing Engine Tests</title>
+</head>
+<body>
+  <pre id="output">Running tests...</pre>
+  <script src="../js/data.js"></script>
+  <script src="../js/pricing.js"></script>
+  <script src="../js/pdf.js"></script>
+  <script>
+    (function () {
+      const results = [];
+      function assert(cond, name) {
+        results.push((cond ? "PASS: " : "FAIL: ") + name);
+        if (!cond) throw new Error("Assertion failed: " + name);
+      }
+
+      const comps = window.IndigoData.DEFAULT_COMPETITORS;
+      assert(comps.length === 10, "10 requested Lithuanian print companies loaded");
+
+      const expectedDomains = [
+        "sirma.lt",
+        "greenprints.lt",
+        "skaitmena.lt",
+        "mangoprint.lt",
+        "tuka.lt",
+        "indigoprint.lt",
+        "spaudospaslaugos.lt",
+        "zuzus.lt",
+        "mreklama.lt",
+        "e-spaustuve.lt"
+      ];
+      expectedDomains.forEach((dom) => {
+        assert(comps.some((c) => (c.website || "").includes(dom)), "Company present: " + dom);
+      });
+
+      // Test 1: Standard 100 double-sided business cards (4+4) in average mode
+      const cfg1 = {
+        productId: "cards",
+        variantId: "double",
+        pages: 12,
+        quantity: 100,
+        sides: "4+4",
+        paperId: "coated_300",
+        finishes: [],
+        includeDesign: false,
+        turnaround: "standard",
+        deliveryId: "kaunas"
+      };
+      const res1 = window.IndigoPricing.calculateMarketPricing(cfg1, comps, "average");
+      assert(res1.elapsedMs < 200, "Calculation completes under 200 ms (" + res1.elapsedMs.toFixed(2) + "ms)");
+      assert(res1.stats.kMin === 14.0, "Min base price for 100 4+4 cards is 14.00 (ManGoPrint), got " + res1.stats.kMin);
+      assert(res1.stats.kMax === 19.0, "Max base price for 100 4+4 cards is 19.00 (Skaitmena), got " + res1.stats.kMax);
+
+      // Average of [15, 16.5, 19, 14, 16, 15.5, 17.5, 17, 16, 17.5] = 164 / 10 = 16.40
+      assert(res1.stats.kVid === 16.4, "Market average K_vid is 16.40, got " + res1.stats.kVid);
+      // Sorted [14, 15, 15.5, 16, 16, 16.5, 17, 17.5, 17.5, 19] -> median = (16 + 16.5)/2 = 16.25
+      assert(res1.stats.kMed === 16.25, "Market median K_med is 16.25, got " + res1.stats.kMed);
+      // Kaina_std = 16.40 * 0.95 = 15.58
+      assert(res1.offer.kainaStd === 15.58, "Standard offer Kaina_std (avg base) is 15.58, got " + res1.offer.kainaStd);
+      assert(res1.offer.pvmSuma === 3.27, "VAT 21% of 15.58 is 3.27, got " + res1.offer.pvmSuma);
+      assert(res1.offer.kainaSuPVM === 18.85, "Gross price is 18.85, got " + res1.offer.kainaSuPVM);
+
+      // Test 2: Urgent + Lamination + Parcel delivery (average base)
+      const cfg2 = Object.assign({}, cfg1, {
+        finishes: ["laminate"],
+        turnaround: "urgent",
+        deliveryId: "parcel"
+      });
+      const res2 = window.IndigoPricing.calculateMarketPricing(cfg2, comps, "average");
+      // 15.58 * 1.25 = 19.475 -> 19.48; + 3.00 lamination + 3.50 parcel = 25.98
+      assert(res2.offer.kainaSkub === 19.48, "Urgent 24h price Kaina_skub is 19.48, got " + res2.offer.kainaSkub);
+      assert(res2.offer.kainaBePVM === 25.98, "Total net with lamination & parcel is 25.98, got " + res2.offer.kainaBePVM);
+      assert(res2.offer.kainaSuPVM === 31.44, "Total gross is 31.44, got " + res2.offer.kainaSuPVM);
+
+      // Test 3: Median mode also calculates cleanly
+      const resMed = window.IndigoPricing.calculateMarketPricing(cfg1, comps, "median");
+      // 16.25 * 0.95 = 15.4375 -> 15.44
+      assert(resMed.offer.kainaStd === 15.44, "Median mode Kaina_std is 15.44, got " + resMed.offer.kainaStd);
+
+      // Test 4: All 17 products calculate cleanly with positive numbers across all 10 companies
+      const allProductIds = Object.keys(window.IndigoData.PRODUCTS);
+      assert(allProductIds.length === 17, "Full catalog contains all 17 Indigo PRO products, got " + allProductIds.length);
+
+      allProductIds.forEach((pid) => {
+        const p = window.IndigoData.PRODUCTS[pid];
+        const r = window.IndigoPricing.calculateMarketPricing({
+          productId: pid,
+          variantId: p.variants[0].id,
+          technology: p.defaultTechnology || "digital",
+          pages: p.defaultPages || 16,
+          quantity: p.defaultQty,
+          widthCm: p.defaultWidthCm || 100,
+          heightCm: p.defaultHeightCm || 100,
+          sides: p.defaultSides,
+          paperId: p.defaultPaperId || "coated_300",
+          finishes: ["uv3d"],
+          includeDesign: true,
+          turnaround: "standard",
+          deliveryId: "kaunas"
+        }, comps, "average");
+        assert(r.activeCount === 10 && r.offer.kainaBePVM > 0 && r.stats.kVid > 0, "Product " + pid + " returns valid 10-company average pricing");
+      });
+
+      // Test 5: Area-based m² calculation (e.g. banners 300 x 200 cm x 2 pcs = 12 m²)
+      const bannerRes = window.IndigoPricing.calculateMarketPricing({
+        productId: "banners",
+        variantId: "pvc_510",
+        technology: "wide_format",
+        quantity: 2,
+        widthCm: 300,
+        heightCm: 200,
+        sides: "4+0",
+        paperId: "outdoor_std",
+        finishes: [],
+        includeDesign: false,
+        turnaround: "standard",
+        deliveryId: "kaunas"
+      }, comps, "average");
+      assert(bannerRes.areaInfo.isAreaMode === true, "Banners use m² area mode");
+      assert(bannerRes.areaInfo.singleAreaM2 === 6.0, "300x200 cm = 6.00 m² per banner, got " + bannerRes.areaInfo.singleAreaM2);
+      assert(bannerRes.areaInfo.totalAreaM2 === 12.0, "2 banners = 12.00 m² total, got " + bannerRes.areaInfo.totalAreaM2);
+      assert(bannerRes.offer.unitLabel === "€ / m²", "Area mode unit label is € / m²");
+
+      // Test 6: Hybrid poster custom_m2 switches to area mode
+      const customPosterRes = window.IndigoPricing.calculateMarketPricing({
+        productId: "posters",
+        variantId: "custom_m2",
+        technology: "wide_format",
+        quantity: 3,
+        widthCm: 100,
+        heightCm: 150,
+        sides: "4+0",
+        paperId: "outdoor_std",
+        finishes: [],
+        includeDesign: false,
+        turnaround: "standard",
+        deliveryId: "kaunas"
+      }, comps, "average");
+      assert(customPosterRes.areaInfo.isAreaMode === true && customPosterRes.areaInfo.totalAreaM2 === 4.5, "Custom poster m² calculates 4.50 m² for 3x (100x150 cm)");
+
+      // Test 7: Staff guidance triggers for small-run offset and large area
+      const smallOffsetRes = window.IndigoPricing.calculateMarketPricing(Object.assign({}, cfg1, { technology: "offset", quantity: 100 }), comps, "average");
+      assert(smallOffsetRes.guidance.needsIndividualQuote === true, "Small-run offset (<300) triggers staff guidance note");
+      const largeBannerRes = window.IndigoPricing.calculateMarketPricing({
+        productId: "banners",
+        variantId: "pvc_510",
+        technology: "wide_format",
+        quantity: 10,
+        widthCm: 300,
+        heightCm: 200,
+        sides: "4+0",
+        paperId: "outdoor_std",
+        finishes: [],
+        includeDesign: false,
+        turnaround: "standard",
+        deliveryId: "kaunas"
+      }, comps, "average");
+      assert(largeBannerRes.guidance.needsIndividualQuote === true, "Large outdoor area (>=40 m²) triggers wholesale staff guidance note");
+
+      // Test 8: Partner mode (50% default discount), indicative cost (55%), margin & below-cost warning
+      // Base 15.58 -> cost 15.58 * 0.55 = 8.569 -> 8.57; std margin = 15.58 - 8.57 = 7.01 (44.99%)
+      assert(res1.offer.isPartnerMode === false && res1.cost.costNet === 8.57, "Standard indicative cost (55%) is 8.57, got " + res1.cost.costNet);
+      assert(res1.cost.marginEur === 7.01 && res1.cost.marginStatus === "healthy", "Standard margin is +7.01 (healthy), got " + res1.cost.marginEur);
+
+      const partner50Res = window.IndigoPricing.calculateMarketPricing(Object.assign({}, cfg1, {
+        customerType: "partner",
+        partnerDiscountPct: 50,
+        costCoeffPct: 55
+      }), comps, "average");
+      assert(partner50Res.offer.isPartnerMode === true && partner50Res.offer.discountPct === 50, "Partner mode 50% active");
+      assert(partner50Res.offer.discountAmountNet === 7.79, "50% partner discount is 7.79, got " + partner50Res.offer.discountAmountNet);
+      assert(partner50Res.offer.kainaBePVM === 7.79, "Partner final net is 7.79, got " + partner50Res.offer.kainaBePVM);
+      assert(partner50Res.offer.kainaSuPVM === 9.43, "Partner final gross is 9.43, got " + partner50Res.offer.kainaSuPVM);
+      assert(partner50Res.cost.marginStatus === "below_cost" && partner50Res.cost.marginEur === -0.78, "Partner 50% drops below 55% cost (-0.78) and triggers below_cost warning");
+
+      const partner30Res = window.IndigoPricing.calculateMarketPricing(Object.assign({}, cfg1, {
+        customerType: "partner",
+        partnerDiscountPct: 30,
+        costCoeffPct: 55
+      }), comps, "average");
+      // 15.58 * 0.30 = 4.674 -> 4.67; final = 10.91; margin = 10.91 - 8.57 = 2.34 (21.45%)
+      assert(partner30Res.offer.discountAmountNet === 4.67 && partner30Res.offer.kainaBePVM === 10.91, "Partner 30% discount calculates 10.91 net");
+      assert(partner30Res.cost.marginEur === 2.34 && partner30Res.cost.marginStatus === "healthy", "Partner 30% margin is +2.34 (healthy)");
+
+      const manualCostRes = window.IndigoPricing.calculateMarketPricing(Object.assign({}, cfg1, {
+        customerType: "partner",
+        partnerDiscountPct: 50,
+        manualCostNet: 6.00
+      }), comps, "average");
+      assert(manualCostRes.cost.costSource === "manual" && manualCostRes.cost.costNet === 6.0, "Manual cost override applies 6.00");
+      assert(manualCostRes.cost.marginEur === 1.79 && manualCostRes.cost.marginStatus === "healthy", "Manual cost 6.00 yields +1.79 healthy margin");
+
+      document.getElementById("output").textContent = "ALL TESTS PASSED (" + results.length + ")\n" + results.join("\n");
+    })();
+  </script>
+</body>
+</html>

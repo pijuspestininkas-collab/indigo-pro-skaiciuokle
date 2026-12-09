@@ -1,0 +1,25 @@
+# OS / Windows / macOS
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+desktop.ini
+.DS_Store
+._*
+
+# Editors / IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs / temporary files
+*.log
+*.tmp
+*.bak
+*.orig
+
+# Dependencies / build caches (if added later)
+node_modules/
+dist/
+.cache/
