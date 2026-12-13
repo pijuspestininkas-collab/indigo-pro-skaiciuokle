@@ -894,6 +894,55 @@ h1, h2, h3, h4, .price-value, .stat-val, .offer-heading {
   margin-bottom: 14px;
 }
 
+.partner-source-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--gray-200);
+}
+
+.partner-source-meta strong {
+  display: block;
+  font-size: 12.5px;
+  color: var(--accent-800);
+}
+
+.partner-source-meta span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--gray-600);
+  margin-top: 2px;
+}
+
+.card-finish-suboptions {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1px solid var(--gray-200);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.suboption-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.suboption-group span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-700);
+}
+
 .partner-discount-row {
   display: flex;
   justify-content: space-between;

@@ -196,8 +196,11 @@
 
     ctx.fillStyle = "#1e3a8a";
     ctx.font = "bold 24px 'Segoe UI', Arial, sans-serif";
+    const ppl = result.offer.partnerPriceList || { used: false };
     const offerHeadingPdf = result.offer.isPartnerMode
-      ? `2. Indigo PRO Partnerio Pasiūlymas (-${result.offer.discountPct} %)`
+      ? ppl.used
+        ? `2. Indigo PRO Partnerių Kainynas${result.offer.discountPct > 0 ? ` (-${result.offer.discountPct} %)` : ""}`
+        : `2. Indigo PRO Partnerio Pasiūlymas (-${result.offer.discountPct} %)`
       : "2. Indigo PRO Pasiūlymo Kaina";
     ctx.fillText(offerHeadingPdf, 96, y + 46);
 
@@ -218,7 +221,11 @@
     ctx.fillStyle = "#475569";
     ctx.font = "21px 'Segoe UI', Arial, sans-serif";
     const rightSubText = result.offer.isPartnerMode
-      ? `Prieš nuolaidą: ${formatEur(result.offer.preDiscountTotalNet)} · Partnerio nuolaida: -${formatEur(result.offer.discountAmountNet)}`
+      ? ppl.used
+        ? result.offer.discountPct > 0
+          ? `Kainynas: ${formatEur(result.offer.preDiscountTotalNet)} · Papildoma nuolaida: -${formatEur(result.offer.discountAmountNet)}`
+          : `Šaltinis: ${ppl.source}`
+        : `Prieš nuolaidą: ${formatEur(result.offer.preDiscountTotalNet)} · Partnerio nuolaida: -${formatEur(result.offer.discountAmountNet)}`
       : `Rinkos vidurkis (su priedais): ${formatEur(result.stats.totalVid)} be PVM`;
     ctx.fillText(rightSubText, W - 96, y + 150);
     ctx.textAlign = "left";
@@ -285,7 +292,9 @@
     ctx.fillStyle = "#1e3a8a";
     ctx.font = "bold 20px 'Segoe UI', Arial, sans-serif";
     const offerRowLabelPdf = result.offer.isPartnerMode
-      ? `Indigo PRO Partnerio Pasiūlymas (-${result.offer.discountPct} %)`
+      ? ppl.used
+        ? `Indigo PRO Partnerių Kainynas${result.offer.discountPct > 0 ? ` (-${result.offer.discountPct} %)` : ""}`
+        : `Indigo PRO Partnerio Pasiūlymas (-${result.offer.discountPct} %)`
       : "Indigo PRO Pasiūlymas (× 0,95 nuo rinkos)";
     ctx.fillText(offerRowLabelPdf, 90, y + 30);
     ctx.textAlign = "right";

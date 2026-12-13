@@ -183,6 +183,9 @@
               <div class="finish-grid" id="finishOptions">
                 <!-- Populated by JS -->
               </div>
+              <div class="card-finish-suboptions is-hidden" id="cardFinishSuboptions">
+                <!-- Populated by JS for business card laminate / 3D UV options -->
+              </div>
             </div>
 
             <!-- Design / Layout optional toggle -->
@@ -266,19 +269,26 @@
               </div>
             </div>
 
-            <!-- Partner Discount Control (visible in Partner mode) -->
+            <!-- Partner Pricing & Discount Control (visible in Partner mode) -->
             <div class="partner-discount-box is-hidden" id="partnerDiscountBox">
+              <div class="partner-source-row is-hidden" id="partnerSourceRow">
+                <div class="partner-source-meta">
+                  <strong id="partnerSourceTitle">Oficialus partnerių kainynas</strong>
+                  <span id="partnerSourceNotes"></span>
+                </div>
+                <div class="customer-mode-switch" id="partnerSourceSwitch" role="radiogroup" aria-label="Partnerio kainodaros šaltinis">
+                  <button type="button" class="mode-btn is-active" data-partner-source="price_list">Kainynas (2025-02-26)</button>
+                  <button type="button" class="mode-btn" data-partner-source="market_discount">Rinkos bazė − %</button>
+                </div>
+              </div>
               <div class="partner-discount-row">
                 <div class="partner-discount-label">
-                  <strong>Partnerio nuolaida nuo bazinės kainos</strong>
+                  <strong id="partnerDiscountHeading">Partnerio nuolaida nuo bazinės kainos</strong>
                   <span id="partnerDiscountInfo">Prieš nuolaidą: 0,00 € · Nuolaida: -0,00 €</span>
                 </div>
                 <div class="partner-discount-controls">
                   <div class="chip-group" id="partnerDiscountPresets">
-                    <button type="button" class="chip-btn" data-discount="15">15%</button>
-                    <button type="button" class="chip-btn" data-discount="30">30%</button>
-                    <button type="button" class="chip-btn is-active" data-discount="50">50%</button>
-                    <button type="button" class="chip-btn" data-discount="60">60%</button>
+                    <!-- Populated dynamically by JS -->
                   </div>
                   <div class="number-input-wrap compact-input">
                     <input type="number" id="partnerDiscountInput" min="0" max="95" step="1" value="50" aria-label="Partnerio nuolaidos procentas">
@@ -693,6 +703,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script defer src="js/partner-data.js"></script>
   <script defer src="js/data.js"></script>
   <script defer src="js/pricing.js"></script>
   <script defer src="js/pdf.js"></script>

@@ -21,11 +21,15 @@
     sides: "4+4",
     paperId: "coated_300",
     finishes: [],
+    cardLaminateType: "gloss_matte",
+    cardUvSides: "1+0",
     includeDesign: false,
     turnaround: "standard",
     deliveryId: "kaunas",
     pricingBaseMode: "average",
     customerType: "standard",
+    partnerModeSource: "price_list",
+    partnerPriceListDiscountPct: 0,
     partnerDiscountPct: 50,
     costCoeffPct: 55,
     manualCostNet: null,
@@ -106,6 +110,7 @@
     els.sidesControl = document.getElementById("sidesControl");
     els.paperOptions = document.getElementById("paperOptions");
     els.finishOptions = document.getElementById("finishOptions");
+    els.cardFinishSuboptions = document.getElementById("cardFinishSuboptions");
     els.includeDesign = document.getElementById("includeDesign");
     els.designCard = document.getElementById("designCard");
     els.designPriceTag = document.getElementById("designPriceTag");
@@ -116,6 +121,11 @@
     els.offerSummaryLine = document.getElementById("offerSummaryLine");
     els.customerModeSwitch = document.getElementById("customerModeSwitch");
     els.partnerDiscountBox = document.getElementById("partnerDiscountBox");
+    els.partnerSourceRow = document.getElementById("partnerSourceRow");
+    els.partnerSourceTitle = document.getElementById("partnerSourceTitle");
+    els.partnerSourceNotes = document.getElementById("partnerSourceNotes");
+    els.partnerSourceSwitch = document.getElementById("partnerSourceSwitch");
+    els.partnerDiscountHeading = document.getElementById("partnerDiscountHeading");
     els.partnerDiscountPresets = document.getElementById("partnerDiscountPresets");
     els.partnerDiscountInput = document.getElementById("partnerDiscountInput");
     els.partnerDiscountInfo = document.getElementById("partnerDiscountInfo");
@@ -306,7 +316,14 @@
       )
       .join("");
 
-    const sliderMax = areaInfo.isAreaMode || product.id === "posters" ? 200 : 5000;
+    const highTierProducts = ["flyers", "folded_flyers", "letterheads", "posters"];
+    const sliderMax = areaInfo.isAreaMode
+      ? 200
+      : (product.id === "cards" || product.id === "uv3d_service")
+        ? 1000
+        : highTierProducts.includes(product.id)
+          ? 10000
+          : 5000;
     els.quantitySlider.max = sliderMax;
     els.quantitySlider.value = Math.min(sliderMax, state.quantity);
     els.quantityInput.value = state.quantity;
@@ -383,6 +400,45 @@
     }).join("");
 
     els.finishOptions.innerHTML = noneHtml + itemsHtml;
+    renderCardFinishSuboptions();
+  }
+
+  function renderCardFinishSuboptions() {
+    if (!els.cardFinishSuboptions) return;
+    const isCards = state.productId === "cards";
+    const hasLam = state.finishes.includes("laminate");
+    const hasUv = state.finishes.includes("uv3d");
+
+    if (!isCards || (!hasLam && !hasUv)) {
+      els.cardFinishSuboptions.classList.add("is-hidden");
+      els.cardFinishSuboptions.innerHTML = "";
+      return;
+    }
+
+    const parts = [];
+    if (hasLam) {
+      parts.push(`
+        <div class="suboption-group">
+          <span>Laminavimas 1+1 (vizitinėms):</span>
+          <div class="chip-group">
+            <button type="button" class="chip-btn ${state.cardLaminateType === "gloss_matte" ? "is-active" : ""}" data-card-lam="gloss_matte">Blizgus / matinis</button>
+            <button type="button" class="chip-btn ${state.cardLaminateType === "soft_touch" ? "is-active" : ""}" data-card-lam="soft_touch">Soft touch</button>
+          </div>
+        </div>`);
+    }
+    if (hasUv) {
+      parts.push(`
+        <div class="suboption-group">
+          <span>3D UV lakas 44 mic (vizitinėms):</span>
+          <div class="chip-group">
+            <button type="button" class="chip-btn ${state.cardUvSides === "1+0" ? "is-active" : ""}" data-card-uv="1+0">1+0 (iš 1 pusės)</button>
+            <button type="button" class="chip-btn ${state.cardUvSides === "1+1" ? "is-active" : ""}" data-card-uv="1+1">1+1 (iš 2 pusių)</button>
+          </div>
+        </div>`);
+    }
+
+    els.cardFinishSuboptions.classList.remove("is-hidden");
+    els.cardFinishSuboptions.innerHTML = parts.join("");
   }
 
   function syncTurnaroundAndDeliveryUI() {
@@ -445,6 +501,7 @@
 
   function renderPartnerAndCostUI(result) {
     const isPartner = result.offer.isPartnerMode;
+    const ppl = result.offer.partnerPriceList || { available: false, used: false, notes: [] };
 
     els.customerModeSwitch.querySelectorAll(".mode-btn").forEach((btn) => {
       btn.classList.toggle("is-active", btn.getAttribute("data-customer-type") === result.offer.customerType);
@@ -452,15 +509,50 @@
 
     if (isPartner) {
       els.partnerDiscountBox.classList.remove("is-hidden");
-      els.partnerDiscountPresets.querySelectorAll(".chip-btn").forEach((btn) => {
-        btn.classList.toggle("is-active", Number(btn.getAttribute("data-discount")) === Number(state.partnerDiscountPct));
-      });
-      if (document.activeElement !== els.partnerDiscountInput) {
-        els.partnerDiscountInput.value = state.partnerDiscountPct;
+
+      if (ppl.available) {
+        els.partnerSourceRow.classList.remove("is-hidden");
+        els.partnerSourceSwitch.querySelectorAll(".mode-btn").forEach((btn) => {
+          btn.classList.toggle("is-active", btn.getAttribute("data-partner-source") === (ppl.used ? "price_list" : "market_discount"));
+        });
+        if (ppl.used) {
+          els.partnerSourceTitle.textContent = `Oficialus partnerių kainynas (${ppl.source})`;
+          els.partnerSourceNotes.textContent = ppl.notes.join(" · ");
+        } else {
+          els.partnerSourceTitle.textContent = "Skaičiavimas pagal rinkos bazę ir nuolaidą %";
+          els.partnerSourceNotes.textContent = `Šiai pozicijai taip pat yra oficialus kainynas (${ppl.source}).`;
+        }
+      } else {
+        els.partnerSourceRow.classList.add("is-hidden");
       }
-      els.partnerDiscountInfo.textContent =
-        `Prieš nuolaidą: ${formatEur(result.offer.preDiscountTotalNet)} · Nuolaida (-${result.offer.discountPct} %): -${formatEur(result.offer.discountAmountNet)}`;
-      els.resOfferNetLabel.textContent = `Kaina po nuolaidos (-${result.offer.discountPct} %) be PVM`;
+
+      const activePct = ppl.used ? state.partnerPriceListDiscountPct : state.partnerDiscountPct;
+      const presetValues = ppl.used ? [0, 10, 15, 20] : [15, 30, 50, 60];
+
+      els.partnerDiscountPresets.innerHTML = presetValues
+        .map((pct) => `<button type="button" class="chip-btn ${Number(activePct) === pct ? "is-active" : ""}" data-discount="${pct}">${pct}%</button>`)
+        .join("");
+
+      if (document.activeElement !== els.partnerDiscountInput) {
+        els.partnerDiscountInput.value = activePct;
+      }
+
+      if (ppl.used) {
+        els.partnerDiscountHeading.textContent = "Papildoma nuolaida nuo partnerių kainyno";
+        els.partnerDiscountInfo.textContent =
+          result.offer.discountPct > 0
+            ? `Kainyno suma: ${formatEur(result.offer.preDiscountTotalNet)} · Papildoma nuolaida (-${result.offer.discountPct} %): -${formatEur(result.offer.discountAmountNet)}`
+            : `Taikomas fiksuotas partnerių kainynas (${ppl.specLabel})`;
+        els.resOfferNetLabel.textContent =
+          result.offer.discountPct > 0
+            ? `Partnerio kaina (-${result.offer.discountPct} %) be PVM`
+            : "Partnerių kainyno kaina be PVM";
+      } else {
+        els.partnerDiscountHeading.textContent = "Partnerio nuolaida nuo bazinės kainos";
+        els.partnerDiscountInfo.textContent =
+          `Prieš nuolaidą: ${formatEur(result.offer.preDiscountTotalNet)} · Nuolaida (-${result.offer.discountPct} %): -${formatEur(result.offer.discountAmountNet)}`;
+        els.resOfferNetLabel.textContent = `Kaina po nuolaidos (-${result.offer.discountPct} %) be PVM`;
+      }
     } else {
       els.partnerDiscountBox.classList.add("is-hidden");
       els.resOfferNetLabel.textContent = "Galutinė kaina be PVM";
@@ -506,9 +598,14 @@
     state.lastResult = result;
     const meta = buildSummaryMeta();
 
+    const ppl = result.offer.partnerPriceList || { used: false };
     els.offerSummaryLine.textContent =
       `${meta.productLabel} · ${meta.quantity} vnt. · ${meta.technologyLabel}` +
-      (result.offer.isPartnerMode ? ` · Partneris (-${result.offer.discountPct} %)` : "");
+      (result.offer.isPartnerMode
+        ? ppl.used
+          ? ` · Partnerių kainynas${result.offer.discountPct > 0 ? ` (-${result.offer.discountPct} %)` : ""}`
+          : ` · Partneris (-${result.offer.discountPct} %)`
+        : "");
 
     els.resOfferNet.textContent = formatEur(result.offer.kainaBePVM);
     els.resOfferUnitNet.textContent = formatUnitEur(result.offer.unitNet, result.offer.unitLabel);
@@ -564,12 +661,19 @@
 
     // Formula Breakdown
     const baseLabel =
-      state.pricingBaseMode === "average"
-        ? `Rinkos vidurkis K_vid (${formatEur(result.stats.kVid)}) × 0,95`
-        : `Rinkos mediana K_med (${formatEur(result.stats.kMed)}) × 0,95`;
+      result.offer.partnerPriceList && result.offer.partnerPriceList.used
+        ? `Oficialus partnerių kainynas (${result.offer.partnerPriceList.source})`
+        : state.pricingBaseMode === "average"
+          ? `Rinkos vidurkis K_vid (${formatEur(result.stats.kVid)}) × 0,95`
+          : `Rinkos mediana K_med (${formatEur(result.stats.kMed)}) × 0,95`;
+
+    const breakdownTitle =
+      result.offer.partnerPriceList && result.offer.partnerPriceList.used
+        ? "Partnerių kainyno bazinė kaina:"
+        : "Standartinis tarifas (5% nuolaida nuo rinkos):";
 
     const breakdownRows = [
-      ["Standartinis tarifas (5% nuolaida nuo rinkos):", formatEur(result.offer.kainaStd), baseLabel]
+      [breakdownTitle, formatEur(result.offer.kainaStd), baseLabel]
     ];
     if (result.areaInfo.isAreaMode) {
       breakdownRows.push([
@@ -591,8 +695,10 @@
       breakdownRows.push(["Pristatymas:", "+" + formatEur(result.offer.deliveryFee)]);
     }
     if (result.offer.isPartnerMode) {
-      breakdownRows.push(["Kaina prieš partnerio nuolaidą (be PVM):", formatEur(result.offer.preDiscountTotalNet)]);
-      breakdownRows.push([`Partnerio nuolaida (-${result.offer.discountPct} %):`, "-" + formatEur(result.offer.discountAmountNet)]);
+      if (result.offer.discountAmountNet > 0) {
+        breakdownRows.push(["Kaina prieš partnerio nuolaidą (be PVM):", formatEur(result.offer.preDiscountTotalNet)]);
+        breakdownRows.push([`Partnerio nuolaida (-${result.offer.discountPct} %):`, "-" + formatEur(result.offer.discountAmountNet)]);
+      }
     }
     breakdownRows.push(["Galutinė kaina be PVM:", formatEur(result.offer.kainaBePVM)]);
     breakdownRows.push(["PVM (21%):", formatEur(result.offer.pvmSuma)]);
@@ -663,7 +769,9 @@
         : 0;
 
     const offerNote = result.offer.isPartnerMode
-      ? `Partneris (-${result.offer.discountPct} %)`
+      ? result.offer.partnerPriceList && result.offer.partnerPriceList.used
+        ? `Partnerių kainynas${result.offer.discountPct > 0 ? ` (-${result.offer.discountPct} %)` : ""}`
+        : `Partneris (-${result.offer.discountPct} %)`
       : "Skaičiuojamasis tarifas (× 0,95)";
     const offerRowHtml = `
       <tr class="is-offer-row">
@@ -747,7 +855,9 @@
       .map(
         (item) => {
           const partnerTag = item.isPartnerMode
-            ? `<span class="partner-tag">Partneris (-${Number(item.discountPct || 0)} %)</span>`
+            ? item.usedPartnerPriceList
+              ? `<span class="partner-tag">Partnerių kainynas${Number(item.discountPct || 0) > 0 ? ` (-${Number(item.discountPct)} %)` : ""}</span>`
+              : `<span class="partner-tag">Partneris (-${Number(item.discountPct || 0)} %)</span>`
             : "";
           const marginInfo =
             typeof item.costNet === "number" && typeof item.marginEur === "number"
@@ -915,6 +1025,7 @@
       offerSuPVM: res.offer.kainaSuPVM,
       preDiscountNet: res.offer.preDiscountTotalNet,
       isPartnerMode: res.offer.isPartnerMode,
+      usedPartnerPriceList: Boolean(res.offer.partnerPriceList && res.offer.partnerPriceList.used),
       discountPct: res.offer.discountPct,
       discountAmountNet: res.offer.discountAmountNet,
       costNet: res.cost.costNet,
@@ -959,6 +1070,7 @@
     renderTechnologies();
     renderVariantsAndPresets();
     renderPapers();
+    renderFinishes();
     updateCalculationAndRender();
   }
 
@@ -1121,6 +1233,25 @@
       updateCalculationAndRender();
     });
 
+    // Business card finish suboptions (laminate type & 3D UV sides)
+    if (els.cardFinishSuboptions) {
+      els.cardFinishSuboptions.addEventListener("click", (e) => {
+        const lamBtn = e.target.closest("[data-card-lam]");
+        if (lamBtn) {
+          state.cardLaminateType = lamBtn.getAttribute("data-card-lam");
+          renderCardFinishSuboptions();
+          updateCalculationAndRender();
+          return;
+        }
+        const uvBtn = e.target.closest("[data-card-uv]");
+        if (uvBtn) {
+          state.cardUvSides = uvBtn.getAttribute("data-card-uv");
+          renderCardFinishSuboptions();
+          updateCalculationAndRender();
+        }
+      });
+    }
+
     // Design toggle
     els.includeDesign.addEventListener("change", () => {
       state.includeDesign = els.includeDesign.checked;
@@ -1155,11 +1286,21 @@
       updateCalculationAndRender();
     });
 
+    els.partnerSourceSwitch.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-partner-source]");
+      if (!btn) return;
+      state.partnerModeSource = btn.getAttribute("data-partner-source");
+      updateCalculationAndRender();
+    });
+
     els.partnerDiscountPresets.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-discount]");
       if (!btn) return;
-      state.partnerDiscountPct = Number(btn.getAttribute("data-discount")) || 0;
-      els.partnerDiscountInput.value = state.partnerDiscountPct;
+      const pct = Number(btn.getAttribute("data-discount")) || 0;
+      const ppl = state.lastResult && state.lastResult.offer && state.lastResult.offer.partnerPriceList;
+      if (ppl && ppl.used) state.partnerPriceListDiscountPct = pct;
+      else state.partnerDiscountPct = pct;
+      els.partnerDiscountInput.value = pct;
       updateCalculationAndRender();
     });
 
@@ -1167,7 +1308,9 @@
       const raw = els.partnerDiscountInput.value;
       if (raw === "") return;
       const val = Math.max(0, Math.min(95, Number(raw) || 0));
-      state.partnerDiscountPct = val;
+      const ppl = state.lastResult && state.lastResult.offer && state.lastResult.offer.partnerPriceList;
+      if (ppl && ppl.used) state.partnerPriceListDiscountPct = val;
+      else state.partnerDiscountPct = val;
       updateCalculationAndRender();
     });
 
@@ -1213,11 +1356,15 @@
       state.sides = "4+4";
       state.paperId = "coated_300";
       state.finishes = [];
+      state.cardLaminateType = "gloss_matte";
+      state.cardUvSides = "1+0";
       state.includeDesign = false;
       els.includeDesign.checked = false;
       state.turnaround = "standard";
       state.deliveryId = "kaunas";
       state.customerType = "standard";
+      state.partnerModeSource = "price_list";
+      state.partnerPriceListDiscountPct = 0;
       state.partnerDiscountPct = 50;
       state.costCoeffPct = 55;
       state.manualCostNet = null;

@@ -276,6 +276,20 @@
         { q: 1000, price: p100 * 6.2 }
       ];
       base = interpolateCurve(qty, anchors) * variantFactor * paperFactor;
+    } else if (config.productId === "uv3d_service") {
+      const lam = Number(competitor.laminationFee) || 4.0;
+      const base100 = 52.0 + lam * 2.2;
+      const anchors = [
+        { q: 5, price: base100 * 0.34 },
+        { q: 10, price: base100 * 0.44 },
+        { q: 25, price: base100 * 0.68 },
+        { q: 50, price: base100 * 0.85 },
+        { q: 100, price: base100 },
+        { q: 300, price: base100 * 1.65 },
+        { q: 500, price: base100 * 2.15 },
+        { q: 1000, price: base100 * 3.3 }
+      ];
+      base = interpolateCurve(qty, anchors) * variantFactor;
     }
 
     base = applyTechnologyAdjustment(base, config, areaInfo);
@@ -427,13 +441,44 @@
     const maxShop = competitorResults.find((r) => r.baseNet === kMax);
 
     const baseAnchor = pricingBaseMode === "average" ? kVid : kMed;
-    const kainaStd = round2(baseAnchor * 0.95);
-    const kainaSkub = config.turnaround === "urgent" ? round2(kainaStd * 1.25) : kainaStd;
-    const offerFinishesFee = computeFinishesFee(config.finishes, qty, null, areaInfo);
+    const marketKainaStd = round2(baseAnchor * 0.95);
+    const marketKainaSkub = config.turnaround === "urgent" ? round2(marketKainaStd * 1.25) : marketKainaStd;
+    const marketFinishesFee = computeFinishesFee(config.finishes, qty, null, areaInfo);
 
     const isPartnerMode = config.customerType === "partner";
-    const rawDiscount = config.partnerDiscountPct !== undefined && config.partnerDiscountPct !== null ? Number(config.partnerDiscountPct) : 50;
-    const discountPct = isPartnerMode ? Math.max(0, Math.min(95, Number.isFinite(rawDiscount) ? rawDiscount : 50)) : 0;
+    const partnerLookup =
+      global.IndigoPartnerData && typeof global.IndigoPartnerData.resolvePartnerPriceList === "function"
+        ? global.IndigoPartnerData.resolvePartnerPriceList(config)
+        : { available: false, source: null, baseNet: null, finishesFee: null, isExactTier: false, specLabel: "", notes: [] };
+
+    const usePartnerPriceList =
+      isPartnerMode &&
+      partnerLookup.available &&
+      config.partnerModeSource !== "market_discount";
+
+    const kainaStd = usePartnerPriceList ? round2(partnerLookup.baseNet) : marketKainaStd;
+    const kainaSkub = config.turnaround === "urgent" ? round2(kainaStd * 1.25) : kainaStd;
+    const offerFinishesFee =
+      usePartnerPriceList && partnerLookup.finishesFee !== null
+        ? round2(partnerLookup.finishesFee)
+        : marketFinishesFee;
+
+    let discountPct = 0;
+    if (isPartnerMode) {
+      if (usePartnerPriceList) {
+        const rawExtra =
+          config.partnerPriceListDiscountPct !== undefined && config.partnerPriceListDiscountPct !== null
+            ? Number(config.partnerPriceListDiscountPct)
+            : 0;
+        discountPct = Math.max(0, Math.min(95, Number.isFinite(rawExtra) ? rawExtra : 0));
+      } else {
+        const rawDiscount =
+          config.partnerDiscountPct !== undefined && config.partnerDiscountPct !== null
+            ? Number(config.partnerDiscountPct)
+            : 50;
+        discountPct = Math.max(0, Math.min(95, Number.isFinite(rawDiscount) ? rawDiscount : 50));
+      }
+    }
 
     const preDiscountProductionNet = round2(kainaSkub + offerFinishesFee + designFee);
     const preDiscountTotalNet = round2(preDiscountProductionNet + deliveryFee);
@@ -524,6 +569,14 @@
         deliveryFee,
         customerType: isPartnerMode ? "partner" : "standard",
         isPartnerMode,
+        partnerPriceList: {
+          available: partnerLookup.available,
+          used: usePartnerPriceList,
+          source: partnerLookup.source,
+          specLabel: partnerLookup.specLabel,
+          isExactTier: partnerLookup.isExactTier,
+          notes: partnerLookup.notes
+        },
         discountPct,
         discountAmountNet,
         preDiscountProductionNet,

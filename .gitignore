@@ -19,6 +19,10 @@ desktop.ini
 *.bak
 *.orig
 
+# Raw Excel source spreadsheets (extracted into js/partner-data.js)
+*.xls
+*.xlsx
+
 # Dependencies / build caches (if added later)
 node_modules/
 dist/
