@@ -6,14 +6,19 @@
 
   const TABS = [
     {
+      id: "indigo",
+      label: "Indigo PRO kainoraštis",
+      shortLabel: "Indigo PRO kainoraštis",
+    },
+    {
       id: "foil",
-      label: "Spauda su aukso folija (ChromaPrint)",
-      shortLabel: "Aukso folija (ChromaPrint)",
+      label: "Spauda su aukso folija",
+      shortLabel: "Aukso folija",
     },
     {
       id: "sirma",
-      label: "Indigo PRO spauda (kainynai ir sirma.lt)",
-      shortLabel: "Indigo PRO spauda",
+      label: "sirma.lt kainos",
+      shortLabel: "sirma.lt",
     },
   ];
 

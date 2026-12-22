@@ -157,10 +157,10 @@ h1, h2, h3, .price-main, .footer-val {
   color: var(--ink-muted);
 }
 
-/* 2 MAIN WINDOW TABS */
+/* 3 MAIN WINDOW TABS */
 .main-tabs {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: -1px;
 }
