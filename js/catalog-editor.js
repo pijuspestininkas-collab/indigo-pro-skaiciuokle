@@ -25,12 +25,27 @@
     const onCatalogPublished = options.onCatalogPublished;
     const onNotify = options.onNotify || function () {};
 
+    const EDITOR_NAME_KEY = "indigo_pro_editor_name_v1";
+    function loadEditorName() {
+      try {
+        return localStorage.getItem(EDITOR_NAME_KEY) || "";
+      } catch (_) {
+        return "";
+      }
+    }
+    function saveEditorName(name) {
+      try {
+        if (name) localStorage.setItem(EDITOR_NAME_KEY, name);
+        else localStorage.removeItem(EDITOR_NAME_KEY);
+      } catch (_) {}
+    }
+
     const ed = {
       isOpen: false,
-      step: "auth", // "auth" | "edit" | "feedback"
+      step: "edit", // "edit" | "feedback"
       mode: "remote", // "remote" | "local"
       password: "",
-      editorName: "",
+      editorName: loadEditorName(),
       apiUrl: "",
       authError: "",
       busy: false,
@@ -69,7 +84,6 @@
 
     function open() {
       ed.isOpen = true;
-      ed.step = "auth";
       ed.authError = "";
       ed.statusMsg = "";
       ed.validationErrors = [];
@@ -77,10 +91,23 @@
       ed.aiResult = null;
       ed.apiUrl = S.getApiBase();
       ed.password = "";
-      prefillFeedbackContext();
+      const targetMode = ed.apiUrl ? "remote" : "local";
       modal.classList.remove("is-hidden");
       document.body.style.overflow = "hidden";
-      render();
+      startEditorSession(targetMode, { aiConfigured: ed.aiConfigured, aiProvider: ed.aiProvider });
+
+      // Refresh server AI configuration status silently in the background (no password needed)
+      if (ed.apiUrl) {
+        S.verifyAdminPassword("", { apiBase: ed.apiUrl }).then((res) => {
+          if (!ed.isOpen || ed.step !== "edit") return;
+          if (res && res.ok) {
+            const changed = ed.aiConfigured !== Boolean(res.aiConfigured);
+            ed.aiConfigured = Boolean(res.aiConfigured);
+            ed.aiProvider = res.aiProvider || null;
+            if (changed) render();
+          }
+        }).catch(() => {});
+      }
     }
 
     function openFeedback() {
@@ -864,6 +891,9 @@
         ">Atšaukti visus</button>" +
         "</div>" +
         '<div class="modal-foot-right">' +
+        '<input type="text" id="edInlineNameInput" class="ed-name-inline" placeholder="Kas atnaujina (neprivaloma)" value="' +
+        escHtml(ed.editorName) +
+        '" aria-label="Kas atnaujina">' +
         '<button type="button" class="btn-black" data-ed-action="publish"' +
         (diffs.length === 0 || valErrors.length > 0 || ed.busy ? " disabled" : "") +
         ">" +
@@ -878,8 +908,7 @@
 
     function render() {
       if (!ed.isOpen) return;
-      if (ed.step === "auth") renderAuthView();
-      else if (ed.step === "feedback") renderFeedbackModalView();
+      if (ed.step === "feedback") renderFeedbackModalView();
       else renderEditView();
     }
 
@@ -1044,9 +1073,14 @@
         const draft = ed.draftMgr.getDraft();
         const diffs = ed.draftMgr.computeDiff();
         if (!diffs.length) return;
+        const nameEl = document.getElementById("edInlineNameInput");
+        if (nameEl) {
+          ed.editorName = nameEl.value.trim();
+          saveEditorName(ed.editorName);
+        }
         ed.busy = true;
         render();
-        const res = await S.saveCatalog(draft, ed.password, ed.editorName || "Administratorius", {
+        const res = await S.saveCatalog(draft, "", ed.editorName || "Indigo PRO komanda", {
           apiBase: ed.apiUrl,
           localOnly: ed.mode === "local",
           note: "Atnaujinta pozicijų: " + diffs.length,
@@ -1078,7 +1112,7 @@
         if (!okConfirm) return;
         ed.busy = true;
         render();
-        const res = await S.restoreCatalog(ed.password, ed.editorName || "Administratorius", {
+        const res = await S.restoreCatalog("", ed.editorName || "Indigo PRO komanda", {
           apiBase: ed.apiUrl,
           localOnly: ed.mode === "local",
         });
@@ -1097,7 +1131,10 @@
 
     modal.addEventListener("input", (e) => {
       const target = e.target;
-      if (target.id === "edAiPrompt") {
+      if (target.id === "edInlineNameInput") {
+        ed.editorName = target.value.trim();
+        saveEditorName(ed.editorName);
+      } else if (target.id === "edAiPrompt") {
         ed.aiPrompt = target.value;
       } else if (
         target.id === "fbProduct" ||

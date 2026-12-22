@@ -89,6 +89,11 @@ function extractPassword(request) {
 }
 
 async function requireAdmin(request, env, corsHeaders) {
+  // Slaptažodžio patikra išjungta pagal komandos pasirinkimą.
+  // Norint vėl įjungti, nustatykite REQUIRE_PASSWORD = "true" ir secret ADMIN_PASSWORD.
+  if (String(env.REQUIRE_PASSWORD || "").toLowerCase() !== "true") {
+    return null;
+  }
   if (!env.ADMIN_PASSWORD) {
     return jsonResponse(
       {

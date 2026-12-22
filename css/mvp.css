@@ -1992,6 +1992,23 @@ h1, h2, h3, .price-main, .footer-val {
   flex-wrap: wrap;
 }
 
+.ed-name-inline {
+  width: 210px;
+  height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12.5px;
+}
+
+.ed-name-inline:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+}
+
 /* TABLET & MOBILE (@media max-width: 1024px & 768px) */
 @media (max-width: 1024px) {
   .workspace-grid {
@@ -2040,9 +2057,14 @@ h1, h2, h3, .price-main, .footer-val {
   }
 
   .ed-input,
+  .ed-name-inline,
   .btn-sm {
     min-height: 44px;
     height: 44px;
+  }
+
+  .ed-name-inline {
+    width: 100%;
   }
 
   .sticky-footer-inner {
@@ -2246,9 +2268,14 @@ h1, h2, h3, .price-main, .footer-val {
   }
 
   .ed-input,
+  .ed-name-inline,
   .btn-sm {
     min-height: 44px;
     height: 44px;
+  }
+
+  .ed-name-inline {
+    width: 100%;
   }
 
   .sticky-footer-inner {

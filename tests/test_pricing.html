@@ -57,10 +57,10 @@
   <div id="summary" class="summary">Vykdomi testai...</div>
   <div id="output"></div>
 
-  <script src="../data/local-fallback-bundle.js?v=20261223-fix"></script>
-  <script src="../js/config.js?v=20261223-fix"></script>
-  <script src="../js/mvp-engine.js?v=20261223-fix"></script>
-  <script src="../js/catalog-sync.js?v=20261223-fix"></script>
+  <script src="../data/local-fallback-bundle.js?v=20261223-nopass"></script>
+  <script src="../js/config.js?v=20261223-nopass"></script>
+  <script src="../js/mvp-engine.js?v=20261223-nopass"></script>
+  <script src="../js/catalog-sync.js?v=20261223-nopass"></script>
   <script>
     (async function () {
       const E = window.IndigoEngine;
@@ -415,9 +415,6 @@
             };
           }
           if (method === "PUT" && url.endsWith("/api/catalog")) {
-            if (pass !== "secret-123") {
-              return { ok: false, status: 401, json: async () => ({ ok: false, error: "Neteisingas slaptažodis" }) };
-            }
             const body = JSON.parse(init.body);
             if (mockKv.live) mockKv.backup = mockKv.live;
             const ver = mockKv.live ? mockKv.live.meta.version + 1 : 1;
@@ -432,9 +429,6 @@
             };
           }
           if (method === "POST" && url.endsWith("/api/catalog/restore")) {
-            if (pass !== "secret-123") {
-              return { ok: false, status: 401, json: async () => ({ ok: false, error: "Neteisingas slaptažodis" }) };
-            }
             if (!mockKv.backup) {
               return { ok: false, status: 404, json: async () => ({ ok: false, error: "Nėra backup" }) };
             }
@@ -453,19 +447,15 @@
           return { ok: false, status: 404, json: async () => ({ ok: false }) };
         };
 
-        // Publish v1 (base: 72 €), then wrong password rejected, then publish v2 (85 €), then restore -> 72 €
-        const v1Res = await S.saveCatalog(baseCatalog, "secret-123", "Vadovas", {
-          apiBase: "https://mock.workers.dev",
-          fetchFn: mockWorkerFetch,
-        });
-        const wrongPassRes = await S.saveCatalog(baseCatalog, "wrong", "Vadovas", {
+        // Publish v1 (base: 72 €) without password, then publish v2 (85 €), then restore -> 72 €
+        const v1Res = await S.saveCatalog(baseCatalog, "", "Vadovas", {
           apiBase: "https://mock.workers.dev",
           fetchFn: mockWorkerFetch,
         });
 
         const v2Cat = JSON.parse(JSON.stringify(baseCatalog));
         v2Cat.standartineSpauda.products.flyers.variants[3].prices[4] = 85;
-        const v2Res = await S.saveCatalog(v2Cat, "secret-123", "Vadovas", {
+        const v2Res = await S.saveCatalog(v2Cat, "", "Vadovas", {
           apiBase: "https://mock.workers.dev",
           fetchFn: mockWorkerFetch,
         });
@@ -476,10 +466,8 @@
           skipLocalStorage: true,
         });
         assert(
-          "PUT /api/catalog patikrina slaptažodį, išsaugo backup ir loadCatalog() grąžina „Bendras kainoraštis“ (85 €)",
+          "PUT /api/catalog veikia be slaptažodžio, išsaugo backup ir loadCatalog() grąžina „Bendras kainoraštis“ (85 €)",
           v1Res.ok &&
-            !wrongPassRes.ok &&
-            wrongPassRes.status === 401 &&
             v2Res.ok &&
             v2Res.backupMeta &&
             remoteLoad.source === "remote" &&
@@ -488,7 +476,7 @@
           remoteLoad.statusLabel
         );
 
-        const restoreRes = await S.restoreCatalog("secret-123", "Vadovas", {
+        const restoreRes = await S.restoreCatalog("", "Vadovas", {
           apiBase: "https://mock.workers.dev",
           fetchFn: mockWorkerFetch,
         });
