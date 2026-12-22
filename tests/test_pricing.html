@@ -2,271 +2,412 @@
 <html lang="lt">
 <head>
   <meta charset="UTF-8">
-  <title>Indigo PRO Pricing Engine Tests</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Indigo PRO MVP 2.0 — Automatiniai Kainodaros Testai</title>
+  <style>
+    body {
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      max-width: 960px;
+      margin: 28px auto;
+      padding: 0 18px 40px;
+      color: #111111;
+      background: #ffffff;
+    }
+    h1 { font-size: 20px; margin: 0 0 8px; }
+    .summary {
+      padding: 12px 16px;
+      border-radius: 8px;
+      border: 1px solid #e5e7eb;
+      font-weight: 700;
+      margin-bottom: 18px;
+      font-variant-numeric: tabular-nums;
+    }
+    .summary.pass { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+    .summary.fail { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+    .group-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #4b5563;
+      margin: 18px 0 8px;
+    }
+    .test-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      margin-bottom: 6px;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    .test-row.pass { border-left: 3px solid #059669; }
+    .test-row.fail { border-left: 3px solid #dc2626; background: #fef2f2; }
+    .badge { font-weight: 700; white-space: nowrap; }
+    .pass .badge { color: #059669; }
+    .fail .badge { color: #dc2626; }
+  </style>
 </head>
 <body>
-  <pre id="output">Running tests...</pre>
-  <script src="../js/partner-data.js"></script>
-  <script src="../js/data.js"></script>
-  <script src="../js/pricing.js"></script>
-  <script src="../js/pdf.js"></script>
+  <h1>Indigo PRO MVP 2.0 — Automatiniai Testai</h1>
+  <div id="summary" class="summary">Vykdomi testai...</div>
+  <div id="results"></div>
+
+  <script src="../js/mvp-engine.js"></script>
   <script>
-    (function () {
-      const results = [];
-      function assert(cond, name) {
-        results.push((cond ? "PASS: " : "FAIL: ") + name);
-        if (!cond) throw new Error("Assertion failed: " + name);
+    (async function () {
+      "use strict";
+
+      const E = window.IndigoEngine;
+      const resultsEl = document.getElementById("results");
+      const summaryEl = document.getElementById("summary");
+
+      let passed = 0;
+      let failed = 0;
+
+      function addGroup(title) {
+        const h = document.createElement("div");
+        h.className = "group-title";
+        h.textContent = title;
+        resultsEl.appendChild(h);
       }
 
-      const comps = window.IndigoData.DEFAULT_COMPETITORS;
-      assert(comps.length === 10, "10 requested Lithuanian print companies loaded");
+      function assert(name, condition, detail) {
+        const ok = Boolean(condition);
+        if (ok) passed++;
+        else failed++;
+        const row = document.createElement("div");
+        row.className = "test-row " + (ok ? "pass" : "fail");
+        row.innerHTML =
+          "<span>" +
+          name +
+          (detail ? " — <code>" + detail + "</code>" : "") +
+          "</span>" +
+          '<span class="badge">' +
+          (ok ? "PASS" : "FAIL") +
+          "</span>";
+        resultsEl.appendChild(row);
+      }
 
-      const expectedDomains = [
-        "sirma.lt",
-        "greenprints.lt",
-        "skaitmena.lt",
-        "mangoprint.lt",
-        "tuka.lt",
-        "indigoprint.lt",
-        "spaudospaslaugos.lt",
-        "zuzus.lt",
-        "mreklama.lt",
-        "e-spaustuve.lt"
-      ];
-      expectedDomains.forEach((dom) => {
-        assert(comps.some((c) => (c.website || "").includes(dom)), "Company present: " + dom);
-      });
+      function approxEq(a, b, eps = 0.005) {
+        return Math.abs(Number(a) - Number(b)) <= eps;
+      }
 
-      // Test 1: Standard 100 double-sided business cards (4+4) in average mode
-      const cfg1 = {
-        productId: "cards",
-        variantId: "double",
-        pages: 12,
-        quantity: 100,
-        sides: "4+4",
-        paperId: "coated_300",
-        finishes: [],
-        includeDesign: false,
-        turnaround: "standard",
-        deliveryId: "kaunas"
-      };
-      const res1 = window.IndigoPricing.calculateMarketPricing(cfg1, comps, "average");
-      assert(res1.elapsedMs < 200, "Calculation completes under 200 ms (" + res1.elapsedMs.toFixed(2) + "ms)");
-      assert(res1.stats.kMin === 14.0, "Min base price for 100 4+4 cards is 14.00 (ManGoPrint), got " + res1.stats.kMin);
-      assert(res1.stats.kMax === 19.0, "Max base price for 100 4+4 cards is 19.00 (Skaitmena), got " + res1.stats.kMax);
+      function loadLocalFallbackBundle() {
+        if (window.INDIGO_MVP_BUNDLE) return Promise.resolve(window.INDIGO_MVP_BUNDLE);
+        return new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = "../data/local-fallback-bundle.js";
+          s.onload = () => resolve(window.INDIGO_MVP_BUNDLE);
+          s.onerror = () => reject(new Error("Nepavyko užkrauti local-fallback-bundle.js"));
+          document.head.appendChild(s);
+        });
+      }
 
-      // Average of [15, 16.5, 19, 14, 16, 15.5, 17.5, 17, 16, 17.5] = 164 / 10 = 16.40
-      assert(res1.stats.kVid === 16.4, "Market average K_vid is 16.40, got " + res1.stats.kVid);
-      // Sorted [14, 15, 15.5, 16, 16, 16.5, 17, 17.5, 17.5, 19] -> median = (16 + 16.5)/2 = 16.25
-      assert(res1.stats.kMed === 16.25, "Market median K_med is 16.25, got " + res1.stats.kMed);
-      // Kaina_std = 16.40 * 0.95 = 15.58
-      assert(res1.offer.kainaStd === 15.58, "Standard offer Kaina_std (avg base) is 15.58, got " + res1.offer.kainaStd);
-      assert(res1.offer.pvmSuma === 3.27, "VAT 21% of 15.58 is 3.27, got " + res1.offer.pvmSuma);
-      assert(res1.offer.kainaSuPVM === 18.85, "Gross price is 18.85, got " + res1.offer.kainaSuPVM);
+      async function loadJson(name) {
+        try {
+          const r = await fetch("../data/" + name, { cache: "no-cache" });
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return await r.json();
+        } catch (_e) {
+          const bundle = await loadLocalFallbackBundle();
+          const key = name.replace(/\.json$/, "");
+          if (!bundle || !bundle[key]) throw new Error("Missing " + name);
+          return bundle[key];
+        }
+      }
 
-      // Test 2: Urgent + Lamination + Parcel delivery (average base)
-      const cfg2 = Object.assign({}, cfg1, {
-        finishes: ["laminate"],
-        turnaround: "urgent",
-        deliveryId: "parcel"
-      });
-      const res2 = window.IndigoPricing.calculateMarketPricing(cfg2, comps, "average");
-      // 15.58 * 1.25 = 19.475 -> 19.48; + 3.00 lamination + 3.50 parcel = 25.98
-      assert(res2.offer.kainaSkub === 19.48, "Urgent 24h price Kaina_skub is 19.48, got " + res2.offer.kainaSkub);
-      assert(res2.offer.kainaBePVM === 25.98, "Total net with lamination & parcel is 25.98, got " + res2.offer.kainaBePVM);
-      assert(res2.offer.kainaSuPVM === 31.44, "Total gross is 31.44, got " + res2.offer.kainaSuPVM);
+      try {
+        // 1. FOIL CONTROL POINTS (prod_13b)
+        addGroup("1. Folijos kontroliniai taškai (prod_13b)");
+        const p13bMeta = E.FOIL_PRODUCTS.find((p) => p.id === "prod_13b");
+        const p13b = await loadJson(p13bMeta.slug + ".json");
 
-      // Test 3: Median mode also calculates cleanly
-      const resMed = window.IndigoPricing.calculateMarketPricing(cfg1, comps, "median");
-      // 16.25 * 0.95 = 15.4375 -> 15.44
-      assert(resMed.offer.kainaStd === 15.44, "Median mode Kaina_std is 15.44, got " + resMed.offer.kainaStd);
+        const recNoUv = E.reconcileFoilSelection(p13b, p13bMeta.paramOrder, {
+          paperFormat: "format-a3-pion",
+          paperWeight: "matt-250g",
+          color: "4-4",
+          foil: "soft-skin-both-sides",
+          varnish: "none",
+        });
+        const tierNoUv = E.getFoilTiers(p13b, recNoUv.item).find((t) => t.volume === 1000);
+        assert(
+          "prod_13b A3 250g 4/4 Soft Skin 1+1 be UV, 1000 vnt. = 618.02 €",
+          tierNoUv && approxEq(tierNoUv.basePrice, 618.02),
+          "actual=" + (tierNoUv ? tierNoUv.basePrice : "null")
+        );
 
-      // Test 4: All 18 products calculate cleanly with positive numbers across all 10 companies
-      const allProductIds = Object.keys(window.IndigoData.PRODUCTS);
-      assert(allProductIds.length === 18, "Full catalog contains all 18 Indigo PRO products, got " + allProductIds.length);
+        const recUv10 = E.reconcileFoilSelection(p13b, p13bMeta.paramOrder, {
+          paperFormat: "format-a3-pion",
+          paperWeight: "matt-250g",
+          color: "4-4",
+          foil: "soft-skin-both-sides",
+          varnish: "uv-3d-selective-front",
+        });
+        const tierUv10 = E.getFoilTiers(p13b, recUv10.item).find((t) => t.volume === 1000);
+        assert(
+          "prod_13b A3 250g 4/4 Soft Skin 1+1 + 3D UV 1+0, 1000 vnt. = 750.68 €",
+          tierUv10 && approxEq(tierUv10.basePrice, 750.68),
+          "actual=" + (tierUv10 ? tierUv10.basePrice : "null")
+        );
 
-      allProductIds.forEach((pid) => {
-        const p = window.IndigoData.PRODUCTS[pid];
-        const r = window.IndigoPricing.calculateMarketPricing({
-          productId: pid,
-          variantId: p.variants[0].id,
-          technology: p.defaultTechnology || "digital",
-          pages: p.defaultPages || 16,
-          quantity: p.defaultQty,
-          widthCm: p.defaultWidthCm || 100,
-          heightCm: p.defaultHeightCm || 100,
-          sides: p.defaultSides,
-          paperId: p.defaultPaperId || "coated_300",
-          finishes: ["uv3d"],
-          includeDesign: true,
-          turnaround: "standard",
-          deliveryId: "kaunas"
-        }, comps, "average");
-        assert(r.activeCount === 10 && r.offer.kainaBePVM > 0 && r.stats.kVid > 0, "Product " + pid + " returns valid 10-company average pricing");
-      });
+        // Verify 4-0 + uv-3d-selective-both-sides cannot produce empty state and is disabled
+        const rec40UvBoth = E.reconcileFoilSelection(
+          p13b,
+          p13bMeta.paramOrder,
+          {
+            paperFormat: "format-a3-pion",
+            paperWeight: "matt-250g",
+            color: "4-0",
+            foil: "soft-skin-both-sides",
+            varnish: "uv-3d-selective-both-sides",
+          },
+          "color"
+        );
+        assert(
+          "prod_13b 4/0 neleidžia 3D UV 1+1 ir automatiškai perjungia į galiojantį 3D UV 1+0",
+          rec40UvBoth.item !== null &&
+            rec40UvBoth.params.color === "4-0" &&
+            rec40UvBoth.params.varnish === "uv-3d-selective-front",
+          JSON.stringify(rec40UvBoth.params)
+        );
 
-      // Test 5: Area-based m² calculation (e.g. banners 300 x 200 cm x 2 pcs = 12 m²)
-      const bannerRes = window.IndigoPricing.calculateMarketPricing({
-        productId: "banners",
-        variantId: "pvc_510",
-        technology: "wide_format",
-        quantity: 2,
-        widthCm: 300,
-        heightCm: 200,
-        sides: "4+0",
-        paperId: "outdoor_std",
-        finishes: [],
-        includeDesign: false,
-        turnaround: "standard",
-        deliveryId: "kaunas"
-      }, comps, "average");
-      assert(bannerRes.areaInfo.isAreaMode === true, "Banners use m² area mode");
-      assert(bannerRes.areaInfo.singleAreaM2 === 6.0, "300x200 cm = 6.00 m² per banner, got " + bannerRes.areaInfo.singleAreaM2);
-      assert(bannerRes.areaInfo.totalAreaM2 === 12.0, "2 banners = 12.00 m² total, got " + bannerRes.areaInfo.totalAreaM2);
-      assert(bannerRes.offer.unitLabel === "€ / m²", "Area mode unit label is € / m²");
+        // 2. ALL 7 FOIL JSON LOADING & prod_75lux EXCLUSIONS
+        addGroup("2. Visų 7 folijavimo JSON užkrovimas ir prod_75lux išimčių valdymas");
+        const loadedFoil = {};
+        for (const meta of E.FOIL_PRODUCTS) {
+          const ds = await loadJson(meta.slug + ".json");
+          loadedFoil[meta.id] = ds;
+          const rec = E.reconcileFoilSelection(ds, meta.paramOrder, meta.defaults);
+          const tiers = E.getFoilTiers(ds, rec.item);
+          assert(
+            "Užkrautas " + meta.slug + ".json (" + meta.id + ")",
+            ds.product_id === meta.id && ds.items.length > 0 && tiers.length > 0,
+            "variants=" + ds.items.length + ", tiers=" + tiers.length
+          );
+        }
 
-      // Test 6: Hybrid poster custom_m2 switches to area mode
-      const customPosterRes = window.IndigoPricing.calculateMarketPricing({
-        productId: "posters",
-        variantId: "custom_m2",
-        technology: "wide_format",
-        quantity: 3,
-        widthCm: 100,
-        heightCm: 150,
-        sides: "4+0",
-        paperId: "outdoor_std",
-        finishes: [],
-        includeDesign: false,
-        turnaround: "standard",
-        deliveryId: "kaunas"
-      }, comps, "average");
-      assert(customPosterRes.areaInfo.isAreaMode === true && customPosterRes.areaInfo.totalAreaM2 === 4.5, "Custom poster m² calculates 4.50 m² for 3x (100x150 cm)");
+        const p75Meta = E.FOIL_PRODUCTS.find((p) => p.id === "prod_75lux");
+        const p75 = loadedFoil["prod_75lux"];
+        assert("prod_75lux turi tiksliai 30 galiojančių variantų (18 išimčių pašalinta)", p75.items.length === 30, "count=" + p75.items.length);
 
-      // Test 7: Staff guidance triggers for small-run offset and large area
-      const smallOffsetRes = window.IndigoPricing.calculateMarketPricing(Object.assign({}, cfg1, { technology: "offset", quantity: 100 }), comps, "average");
-      assert(smallOffsetRes.guidance.needsIndividualQuote === true, "Small-run offset (<300) triggers staff guidance note");
-      const largeBannerRes = window.IndigoPricing.calculateMarketPricing({
-        productId: "banners",
-        variantId: "pvc_510",
-        technology: "wide_format",
-        quantity: 10,
-        widthCm: 300,
-        heightCm: 200,
-        sides: "4+0",
-        paperId: "outdoor_std",
-        finishes: [],
-        includeDesign: false,
-        turnaround: "standard",
-        deliveryId: "kaunas"
-      }, comps, "average");
-      assert(largeBannerRes.guidance.needsIndividualQuote === true, "Large outdoor area (>=40 m²) triggers wholesale staff guidance note");
+        // Attempt invalid GC1 + 4-4 + soft-skin-both-sides combination (one of the 18 exclusions)
+        const recGc1 = E.reconcileFoilSelection(
+          p75,
+          p75Meta.paramOrder,
+          {
+            folderFormat: "folder-standard-2-crease",
+            paperWeight: "back-gc1-cardboard-300g-bottom-white",
+            color: "4-4",
+            foil: "soft-skin-both-sides",
+            varnish: "uv-3d-selective-front",
+          },
+          "paperWeight"
+        );
+        assert(
+          "prod_75lux GC1 kartonas automatiškai persijungia iš 4/4 + 1+1 į galiojantį 4/0 + 1+0",
+          recGc1.item !== null &&
+            recGc1.params.paperWeight === "back-gc1-cardboard-300g-bottom-white" &&
+            recGc1.params.color === "4-0" &&
+            recGc1.params.foil === "soft-skin-front",
+          JSON.stringify(recGc1.params)
+        );
 
-      // Test 8: Partner mode (50% default discount), indicative cost (55%), margin & below-cost warning
-      // Base 15.58 -> cost 15.58 * 0.55 = 8.569 -> 8.57; std margin = 15.58 - 8.57 = 7.01 (44.99%)
-      assert(res1.offer.isPartnerMode === false && res1.cost.costNet === 8.57, "Standard indicative cost (55%) is 8.57, got " + res1.cost.costNet);
-      assert(res1.cost.marginEur === 7.01 && res1.cost.marginStatus === "healthy", "Standard margin is +7.01 (healthy), got " + res1.cost.marginEur);
+        const p75Groups = E.getFoilOptionGroups(p75, p75Meta.paramOrder, recGc1.params);
+        const color44Opt = p75Groups.find((g) => g.key === "color").options.find((o) => o.value === "4-4");
+        const foilBothOpt = p75Groups.find((g) => g.key === "foil").options.find((o) => o.value === "soft-skin-both-sides");
+        assert(
+          "prod_75lux GC1 režime 4/4 ir Soft Skin 1+1 mygtukai išjungti (disabled)",
+          color44Opt.disabled === true && foilBothOpt.disabled === true,
+          "4-4 disabled=" + color44Opt.disabled + ", 1+1 disabled=" + foilBothOpt.disabled
+        );
 
-      const partner50Res = window.IndigoPricing.calculateMarketPricing(Object.assign({}, cfg1, {
-        customerType: "partner",
-        partnerModeSource: "market_discount",
-        partnerDiscountPct: 50,
-        costCoeffPct: 55
-      }), comps, "average");
-      assert(partner50Res.offer.isPartnerMode === true && partner50Res.offer.discountPct === 50, "Partner mode 50% active");
-      assert(partner50Res.offer.discountAmountNet === 7.79, "50% partner discount is 7.79, got " + partner50Res.offer.discountAmountNet);
-      assert(partner50Res.offer.kainaBePVM === 7.79, "Partner final net is 7.79, got " + partner50Res.offer.kainaBePVM);
-      assert(partner50Res.offer.kainaSuPVM === 9.43, "Partner final gross is 9.43, got " + partner50Res.offer.kainaSuPVM);
-      assert(partner50Res.cost.marginStatus === "below_cost" && partner50Res.cost.marginEur === -0.78, "Partner 50% drops below 55% cost (-0.78) and triggers below_cost warning");
+        // 3. STANDARD PRINT CONTROL POINTS
+        addGroup("3. Standartinės spaudos kontroliniai taškai (kainynas 2025 02 26)");
+        const stdData = await loadJson("standartine-spauda.json");
 
-      const partner30Res = window.IndigoPricing.calculateMarketPricing(Object.assign({}, cfg1, {
-        customerType: "partner",
-        partnerModeSource: "market_discount",
-        partnerDiscountPct: 30,
-        costCoeffPct: 55
-      }), comps, "average");
-      // 15.58 * 0.30 = 4.674 -> 4.67; final = 10.91; margin = 10.91 - 8.57 = 2.34 (21.45%)
-      assert(partner30Res.offer.discountAmountNet === 4.67 && partner30Res.offer.kainaBePVM === 10.91, "Partner 30% discount calculates 10.91 net");
-      assert(partner30Res.cost.marginEur === 2.34 && partner30Res.cost.marginStatus === "healthy", "Partner 30% margin is +2.34 (healthy)");
+        const a5Res = E.computeStandardProduct(stdData, "flyers", {
+          format: "A5",
+          color: "4+4",
+          folding: "none",
+        });
+        const a5_5000 = a5Res.tiers.find((t) => t.volume === 5000);
+        const a5_4000 = a5Res.tiers.find((t) => t.volume === 4000);
+        assert(
+          "A5 4+4 5000 vnt. = 200.00 € (Ofsetinė, 3–4 d. d.)",
+          approxEq(a5_5000.basePrice, 200) &&
+            a5_5000.productionType === "Ofsetinė" &&
+            a5_5000.leadTime === "3–4 d. d.",
+          a5_5000.basePrice + " €, " + a5_5000.productionType + " " + a5_5000.leadTime
+        );
+        assert(
+          "A5 4+4 4000 vnt. = 225.00 € turi pigesnio 5 000 vnt. (200 €) užuominą",
+          approxEq(a5_4000.basePrice, 225) &&
+            a5_4000.cheaperHint &&
+            a5_4000.cheaperHint.targetQty === 5000 &&
+            a5_4000.cheaperHint.targetBasePrice === 200,
+          JSON.stringify(a5_4000.cheaperHint)
+        );
 
-      const manualCostRes = window.IndigoPricing.calculateMarketPricing(Object.assign({}, cfg1, {
-        customerType: "partner",
-        partnerModeSource: "market_discount",
-        partnerDiscountPct: 50,
-        manualCostNet: 6.00
-      }), comps, "average");
-      assert(manualCostRes.cost.costSource === "manual" && manualCostRes.cost.costNet === 6.0, "Manual cost override applies 6.00");
-      assert(manualCostRes.cost.marginEur === 1.79 && manualCostRes.cost.marginStatus === "healthy", "Manual cost 6.00 yields +1.79 healthy margin");
+        const bcRes = E.computeStandardProduct(stdData, "business_cards", {
+          color: "4+4",
+          lamination: "soft_touch",
+          uv3d: "1+0",
+          rounding: true,
+        });
+        const bc500 = bcRes.tiers.find((t) => t.volume === 500);
+        assert(
+          "Vizitinės 4+4 500 vnt. + Soft Touch 1+1 + 3D UV 1+0 + kampų apvalinimas = 113.00 € (3–4 d. d.)",
+          approxEq(bc500.basePrice, 113) && bc500.leadTime === "3–4 d. d.",
+          bc500.basePrice + " €, " + bc500.leadTime
+        );
 
-      // Test 9: Official Indigo PRO Partner Price Lists (kainynas 2025 02 26.xlsx & 3D UV lakavimo kainos-IND-0.xls)
-      const pCards40 = window.IndigoPricing.calculateMarketPricing({
-        productId: "cards", variantId: "standard", quantity: 500, sides: "4+0", paperId: "coated_300",
-        finishes: [], includeDesign: false, turnaround: "standard", deliveryId: "kaunas", customerType: "partner"
-      }, comps, "average");
-      assert(pCards40.offer.partnerPriceList.used && pCards40.offer.kainaBePVM === 22.5, "Partner cards 500 (4+0) = 22.50 EUR, got " + pCards40.offer.kainaBePVM);
+        const bcBaseRes = E.computeStandardProduct(stdData, "business_cards", {
+          color: "4+0",
+          lamination: "none",
+          uv3d: "none",
+          rounding: false,
+        });
+        const bcBase500 = bcBaseRes.tiers.find((t) => t.volume === 500);
+        assert(
+          "Vizitinės 4+0 be priedų 500 vnt. = 22.50 € (1–2 d. d.)",
+          approxEq(bcBase500.basePrice, 22.5) && bcBase500.leadTime === "1–2 d. d.",
+          bcBase500.basePrice + " €, " + bcBase500.leadTime
+        );
 
-      const pCards44Addons = window.IndigoPricing.calculateMarketPricing({
-        productId: "cards", variantId: "double", quantity: 100, sides: "4+4", paperId: "coated_300",
-        finishes: ["laminate", "uv3d", "round_cut"], cardLaminateType: "soft_touch", cardUvSides: "1+1",
-        includeDesign: false, turnaround: "standard", deliveryId: "kaunas", customerType: "partner"
-      }, comps, "average");
-      // 8 (base 4+4) + 6 (soft touch) + 18 (3D UV 1+1) + 3 (round_cut) = 35.00
-      assert(pCards44Addons.offer.kainaBePVM === 35.0, "Partner cards 100 (4+4) + soft touch + 3D UV 1+1 + round cut = 35.00 EUR, got " + pCards44Addons.offer.kainaBePVM);
+        const lhRes = E.computeStandardProduct(stdData, "letterheads", {});
+        const lh3000 = lhRes.tiers.find((t) => t.volume === 3000);
+        const lh2000 = lhRes.tiers.find((t) => t.volume === 2000);
+        assert(
+          "Blankai A4 3000 vnt. = 195.00 € (Ofsetinė, 3–4 d. d.)",
+          approxEq(lh3000.basePrice, 195) &&
+            lh3000.productionType === "Ofsetinė" &&
+            lh3000.leadTime === "3–4 d. d.",
+          lh3000.basePrice + " €, " + lh3000.productionType + " " + lh3000.leadTime
+        );
+        assert(
+          "Blankai A4 2000 vnt. = 145.00 € (Skaitmeninė, 1–2 d. d.)",
+          approxEq(lh2000.basePrice, 145) &&
+            lh2000.productionType === "Skaitmeninė" &&
+            lh2000.leadTime === "1–2 d. d.",
+          lh2000.basePrice + " €, " + lh2000.productionType + " " + lh2000.leadTime
+        );
 
-      const pFlyerA6 = window.IndigoPricing.calculateMarketPricing({
-        productId: "flyers", variantId: "A6", quantity: 100, sides: "4+0", paperId: "thin_130",
-        finishes: [], includeDesign: false, turnaround: "standard", deliveryId: "kaunas", customerType: "partner"
-      }, comps, "average");
-      assert(pFlyerA6.offer.kainaBePVM === 9.0, "Partner flyers A6 100 (4+0) = 9.00 EUR");
+        // 4. 3D UV A3 CONTROL POINTS
+        addGroup("4. 3D UV lakavimas (A3) kontroliniai taškai");
+        const uvData = await loadJson("3d-uv-lakavimas.json");
 
-      const pFlyerA5_5k = window.IndigoPricing.calculateMarketPricing({
-        productId: "flyers", variantId: "A5", quantity: 5000, sides: "4+4", paperId: "thin_130",
-        finishes: [], includeDesign: false, turnaround: "standard", deliveryId: "kaunas", customerType: "partner"
-      }, comps, "average");
-      assert(pFlyerA5_5k.offer.kainaBePVM === 200.0, "Partner flyers A5 5000 (4+4) = 200.00 EUR");
+        const uv61 = E.computeUv3dProduct(uvData, "61mic");
+        const uv61_100 = uv61.tiers.find((t) => t.volume === 100);
+        assert(
+          "3D UV A3 100 vnt. 61 mic = 50.00 € (0.50 €/vnt.)",
+          approxEq(uv61_100.basePrice, 50) && approxEq(uv61_100.basePrice / 100, 0.5, 0.0001),
+          uv61_100.basePrice + " €, unit=" + (uv61_100.basePrice / 100).toFixed(3)
+        );
 
-      const pFlyerA4_10k = window.IndigoPricing.calculateMarketPricing({
-        productId: "flyers", variantId: "A4", quantity: 10000, sides: "4+0", paperId: "thin_130",
-        finishes: [], includeDesign: false, turnaround: "standard", deliveryId: "kaunas", customerType: "partner"
-      }, comps, "average");
-      assert(pFlyerA4_10k.offer.kainaBePVM === 410.0, "Partner flyers A4 10000 (4+0) = 410.00 EUR");
+        const uv100 = E.computeUv3dProduct(uvData, "100mic");
+        const uv100_1000 = uv100.tiers.find((t) => t.volume === 1000);
+        assert(
+          "3D UV A3 1000 vnt. 100 mic = 272.00 € (0.272 €/vnt.)",
+          approxEq(uv100_1000.basePrice, 272) && approxEq(uv100_1000.basePrice / 1000, 0.272, 0.0001),
+          uv100_1000.basePrice + " €, unit=" + (uv100_1000.basePrice / 1000).toFixed(3)
+        );
 
-      const pFoldedA4 = window.IndigoPricing.calculateMarketPricing({
-        productId: "folded_flyers", variantId: "A4_to_DL", quantity: 1000, sides: "4+4", paperId: "thin_130",
-        finishes: [], includeDesign: false, turnaround: "standard", deliveryId: "kaunas", customerType: "partner"
-      }, comps, "average");
-      assert(pFoldedA4.offer.kainaBePVM === 130.0, "Partner folded flyers A4 (4+4, 1-2 folds) 1000 = 130.00 EUR");
+        // 5. LINEAR INTERPOLATION, 21% VAT, DISCOUNT, LOW MARGIN & CLEAN CLIENT QUOTE
+        addGroup("5. Interpoliacija, 21 % PVM, nuolaida, žemos maržos įspėjimas ir pasiūlymo tekstas");
 
-      const pPosterA3 = window.IndigoPricing.calculateMarketPricing({
-        productId: "posters", variantId: "A3", quantity: 1000, sides: "4+0", paperId: "thin_130",
-        finishes: [], includeDesign: false, turnaround: "standard", deliveryId: "kaunas", customerType: "partner"
-      }, comps, "average");
-      assert(pPosterA3.offer.kainaBePVM === 160.0, "Partner poster A3 (4+0) 1000 = 160.00 EUR");
+        const interp750 = E.interpolateTier(E.getFoilTiers(p13b, recNoUv.item), 750);
+        // Between 500 (369.37) and 1000 (618.02) -> midpoint = 493.70 (493.695 -> 493.70)
+        assert(
+          "Tiesinė interpoliacija 750 vnt. tarp 500 (369.37 €) ir 1000 (618.02 €) = 493.70 €",
+          !interp750.error && interp750.tier.interpolated === true && approxEq(interp750.tier.basePrice, 493.7),
+          "actual=" + (interp750.tier ? interp750.tier.basePrice : interp750.error)
+        );
 
-      const pBlankA4 = window.IndigoPricing.calculateMarketPricing({
-        productId: "letterheads", variantId: "A4_90", quantity: 10000, sides: "4+0", paperId: "offset_90",
-        finishes: [], includeDesign: false, turnaround: "standard", deliveryId: "kaunas", customerType: "partner"
-      }, comps, "average");
-      assert(pBlankA4.offer.kainaBePVM === 300.0, "Partner letterhead A4 (4+0, 90g) 10000 = 300.00 EUR");
+        const interpOutOfBounds = E.interpolateTier(E.getFoilTiers(p13b, recNoUv.item), 10);
+        assert(
+          "Už ribų esantis kiekis (10 < 50) grąžina validacijos klaidą",
+          Boolean(interpOutOfBounds.error),
+          interpOutOfBounds.error
+        );
 
-      const pUv22 = window.IndigoPricing.calculateMarketPricing({
-        productId: "uv3d_service", variantId: "22mic", quantity: 1000, sides: "4+0", paperId: "coated_300",
-        finishes: [], includeDesign: false, turnaround: "standard", deliveryId: "kaunas", customerType: "partner"
-      }, comps, "average");
-      assert(pUv22.offer.kainaBePVM === 61.0, "Partner 3D UV A3 22mic 1000 = 61.00 EUR");
+        const evalVatDisc = E.evaluatePricing(200, 5000, {
+          coeff: 1.0,
+          discountPct: 20,
+          costMode: "pct",
+          costPct: 55,
+          costManual: 0,
+        });
+        // 200 * 0.8 = 160.00 net, VAT 21% = 33.60, gross = 193.60, cost = 110.00, margin = 50.00 (31.3%)
+        assert(
+          "20 % nuolaida ir 21 % PVM skaičiavimas (200 € -> 160 € be PVM, 33.60 € PVM, 193.60 € su PVM)",
+          approxEq(evalVatDisc.netPrice, 160) &&
+            approxEq(evalVatDisc.vatAmount, 33.6) &&
+            approxEq(evalVatDisc.grossPrice, 193.6) &&
+            approxEq(evalVatDisc.marginEur, 50) &&
+            evalVatDisc.isBelowCost === false,
+          JSON.stringify({
+            net: evalVatDisc.netPrice,
+            vat: evalVatDisc.vatAmount,
+            gross: evalVatDisc.grossPrice,
+            margin: evalVatDisc.marginEur,
+          })
+        );
 
-      const pUv80 = window.IndigoPricing.calculateMarketPricing({
-        productId: "uv3d_service", variantId: "80mic", quantity: 25, sides: "4+0", paperId: "coated_300",
-        finishes: [], includeDesign: false, turnaround: "standard", deliveryId: "kaunas", customerType: "partner"
-      }, comps, "average");
-      assert(pUv80.offer.kainaBePVM === 42.25, "Partner 3D UV A3 80mic 25 = 42.25 EUR");
+        const evalBelowCost = E.evaluatePricing(618.02, 1000, {
+          coeff: 1.0,
+          discountPct: 10,
+          costMode: "pct",
+          costPct: 100,
+          costManual: 0,
+        });
+        assert(
+          "Kaina po nuolaidos žemiau savikainos aktyvuoja isBelowCost įspėjimą",
+          evalBelowCost.isBelowCost === true && evalBelowCost.marginEur < 0,
+          "net=" + evalBelowCost.netPrice + ", cost=" + evalBelowCost.cost + ", margin=" + evalBelowCost.marginEur
+        );
 
-      const pUv100 = window.IndigoPricing.calculateMarketPricing({
-        productId: "uv3d_service", variantId: "100mic", quantity: 1000, sides: "4+0", paperId: "coated_300",
-        finishes: [], includeDesign: false, turnaround: "standard", deliveryId: "kaunas", customerType: "partner"
-      }, comps, "average");
-      assert(pUv100.offer.kainaBePVM === 272.0, "Partner 3D UV A3 100mic 1000 = 272.00 EUR");
+        const evalManualCost = E.evaluatePricing(200, 1000, {
+          coeff: 1.0,
+          discountPct: 50,
+          costMode: "manual",
+          costPct: 55,
+          costManual: 120,
+        });
+        assert(
+          "Rankinė savikaina (120 €) su 50 % nuolaida (100 €) aktyvuoja isBelowCost įspėjimą",
+          evalManualCost.isBelowCost === true && approxEq(evalManualCost.marginEur, -20),
+          "net=" + evalManualCost.netPrice + ", cost=" + evalManualCost.cost
+        );
 
-      document.getElementById("output").textContent = "ALL TESTS PASSED (" + results.length + ")\n" + results.join("\n");
+        const offerText = E.buildClientOfferText({
+          productTitle: "Lankstinukai / Kuponai / Sertifikatai",
+          specLines: ["Formatas: A3 (297 × 420 mm)", "Popierius: 250 g matinis"],
+          volume: 1000,
+          unitLabel: "vnt.",
+          interpolated: false,
+          leadTime: "3–4 d. d.",
+          pricing: evalVatDisc,
+        });
+        const leakedInternal = /savikain|marž|chroma|koeficient/i.test(offerText);
+        assert(
+          "Kliento pasiūlymo tekstas švarus (be savikainos, maržos ar Chroma nuorodų)",
+          !leakedInternal && offerText.includes("Kaina be PVM:") && offerText.includes("Kaina su PVM:"),
+          leakedInternal ? "LEAKED!" : "clean"
+        );
+      } catch (err) {
+        assert("Netikėta vykdymo klaida", false, err.message);
+      }
+
+      const total = passed + failed;
+      summaryEl.className = "summary " + (failed === 0 ? "pass" : "fail");
+      summaryEl.textContent =
+        failed === 0
+          ? "ALL TESTS PASSED (" + passed + "/" + total + ")"
+          : "FAILED: " + failed + " iš " + total + " testų nepraėjo";
+      window.__INDIGO_TEST_RESULT__ = { passed, failed, total };
     })();
   </script>
 </body>

@@ -1,0 +1,291 @@
+{
+  "source": "https://chromaprint.lt/lt",
+  "api_spec_endpoint": "https://chromaprint.lt/api/catalog-service/spec/product/{id}?filterInactive=true&currency=EUR",
+  "api_csv_endpoint": "https://chromaprint.lt/api/catalog-service/products/{id}/csv/prices",
+  "currency": "EUR",
+  "price_basis": "net_ex_vat_23pct_ex_shipping",
+  "verified_date": "2026-12-22",
+  "technical_constraints": {
+    "decorative_foil_support": "Chromaprint API tiekia tik vienpusę (1+0) selektyvią aukso foliją (decorativeFoil=foil-gold). Dvipusės (1+1) aukso folijos API neturi.",
+    "base_lamination_requirement": "Su aukso folija (foil-gold) leidžiama tik Soft Skin laminavimo plėvelė (soft-skin-front / soft-skin-both-sides); matinė, blizgi ir smėlio plėvelės atmetamos sistemos.",
+    "uv_3d_constraint": "3D UV lakas (uv-3d-selective-front / uv-3d-selective-both-sides) galimas tik ant tų pusių, kur uždėta bazinė Soft Skin plėvelė.",
+    "min_paper_weight_flyers": "Skrajutėms, lankstinukams, vaučeriams ir sertifikatams su aukso folija minimali leistina popieriaus gramatūra yra 250 g (170 g atmetama).",
+    "posters_note": "Standartiniai plakatai (prod_22, prod_22b) aukso folijavimo nepalaiko. A3 formato plakatai skaičiuojami per prod_13b (format-a3-pion), o SRA3 / A2+ / B2+ – per prod_55lux."
+  },
+  "shared_pricing_aliases": {
+    "prod_13": "prod_13b (papildomai turi gloss-250g/gloss-300g, kurių kainos 100% sutampa su matt-250g/matt-300g)",
+    "prod_voucher": "prod_13b (100% identiškos kainos)",
+    "prod_certificate": "prod_13b (100% identiškos kainos)",
+    "prod_11b": "prod_12 (100% identiškos kainos standartiniams matiniams 350g variantams)"
+  },
+  "products": {
+    "prod_13b": {
+      "slug": "lankstinukai-aukso-folija",
+      "name_lt": "Skrajutės, lankstinukai, sertifikatai, vaučeriai ir A3 plakatai su aukso folija",
+      "name_source": "Ulotki złocone",
+      "fixed_params": {
+        "decorativeFoil": "foil-gold"
+      },
+      "attributes": {
+        "paperFormat": [
+          "format-a7-pion",
+          "format-a6-pion",
+          "format-dl-pion",
+          "format-a5-pion",
+          "format-198-210",
+          "format-a4-pion",
+          "format-a3-pion"
+        ],
+        "paperWeight": [
+          "matt-250g",
+          "matt-300g",
+          "matt-350g"
+        ],
+        "color": [
+          "4-0",
+          "4-4"
+        ],
+        "foil_varnish_pairs": [
+          { "foil": "soft-skin-front", "varnish": null },
+          { "foil": "soft-skin-front", "varnish": "uv-3d-selective-front" },
+          { "foil": "soft-skin-both-sides", "varnish": null },
+          { "foil": "soft-skin-both-sides", "varnish": "uv-3d-selective-front" },
+          { "foil": "soft-skin-both-sides", "varnish": "uv-3d-selective-both-sides" }
+        ]
+      },
+      "equivalent_weights_alias": {
+        "gloss-250g": "matt-250g",
+        "gloss-300g": "matt-300g"
+      },
+      "control_points": [
+        {
+          "description": "A3, 250g matinis, 4/4, Soft Skin 1+1, be UV, aukso folija 1+0, 1000 vnt.",
+          "params": {
+            "paperFormat": "format-a3-pion",
+            "paperWeight": "matt-250g",
+            "color": "4-4",
+            "foil": "soft-skin-both-sides",
+            "varnish": null,
+            "decorativeFoil": "foil-gold"
+          },
+          "volume": 1000,
+          "expected_net_eur": 618.02
+        },
+        {
+          "description": "A3, 250g matinis, 4/4, Soft Skin 1+1, 3D UV 1+0, aukso folija 1+0, 1000 vnt.",
+          "params": {
+            "paperFormat": "format-a3-pion",
+            "paperWeight": "matt-250g",
+            "color": "4-4",
+            "foil": "soft-skin-both-sides",
+            "varnish": "uv-3d-selective-front",
+            "decorativeFoil": "foil-gold"
+          },
+          "volume": 1000,
+          "expected_net_eur": 750.68
+        }
+      ]
+    },
+    "prod_12": {
+      "slug": "vizitines-aukso-folija",
+      "name_lt": "Vizitinės kortelės su aukso folija",
+      "name_source": "Wizytówki złocone",
+      "fixed_params": {
+        "delivery": "standard",
+        "rounding": "none",
+        "decorativeFoil": "foil-gold"
+      },
+      "attributes": {
+        "paperFormat": [
+          "format-90-50",
+          "format-85-55",
+          "format-65-65",
+          "format-85-25"
+        ],
+        "paperWeight": [
+          "matt-350g"
+        ],
+        "color": [
+          "4-0",
+          "4-4"
+        ],
+        "holes": [
+          "none",
+          "hole"
+        ],
+        "foil_varnish_pairs": [
+          { "foil": "soft-skin-front", "varnish": null },
+          { "foil": "soft-skin-front", "varnish": "uv-3d-selective-front" },
+          { "foil": "soft-skin-both-sides", "varnish": null },
+          { "foil": "soft-skin-both-sides", "varnish": "uv-3d-selective-front" },
+          { "foil": "soft-skin-both-sides", "varnish": "uv-3d-selective-both-sides" }
+        ]
+      }
+    },
+    "prod_14a": {
+      "slug": "sulankstomi-lankstinukai-aukso-folija",
+      "name_lt": "Sulankstomi lankstinukai su aukso folija",
+      "name_source": "Ulotki składane lux",
+      "fixed_params": {
+        "decorativeFoil": "foil-gold"
+      },
+      "attributes": {
+        "folding_format_pairs": [
+          { "foldingType": "V", "formats": ["format-a4-pion", "format-a5-pion", "format-a6-pion", "format-a7-pion", "format-dl-pion", "format-198-210", "format-105-297", "format-a4-poziom", "format-a5-poziom", "format-a6-poziom", "format-dl-poziom"] },
+          { "foldingType": "Z", "formats": ["format-a4-pion", "format-a5-pion", "format-dl-pion", "format-198-210", "format-105-297"] },
+          { "foldingType": "C", "formats": ["format-a4-pion", "format-a5-pion", "format-dl-pion", "format-198-210", "format-105-297"] },
+          { "foldingType": "ZigZag", "formats": ["format-a5-pion", "format-dl-pion", "format-105-297"] },
+          { "foldingType": "Na-pol-na-pol", "formats": ["format-a5-pion", "format-dl-pion", "format-105-297"] },
+          { "foldingType": "altar", "formats": ["format-a5-pion", "format-dl-pion"] }
+        ],
+        "paperWeight": [
+          "matt-250g",
+          "matt-300g"
+        ],
+        "color": [
+          "4-4",
+          "1-1"
+        ],
+        "foil_varnish_pairs": [
+          { "foil": "soft-skin-front", "varnish": null },
+          { "foil": "soft-skin-front", "varnish": "uv-3d-selective-front" },
+          { "foil": "soft-skin-both-sides", "varnish": null },
+          { "foil": "soft-skin-both-sides", "varnish": "uv-3d-selective-front" },
+          { "foil": "soft-skin-both-sides", "varnish": "uv-3d-selective-both-sides" }
+        ]
+      },
+      "equivalent_weights_alias": {
+        "gloss-250g": "matt-250g",
+        "gloss-300g": "matt-300g"
+      }
+    },
+    "prod_81_christmas": {
+      "slug": "kvietimai-sulankstomi-aukso-folija",
+      "name_lt": "Sulankstomi kvietimai ir sveikinimo atvirukai su aukso folija",
+      "name_source": "Zaproszenie Świąteczne",
+      "fixed_params": {
+        "foldingType": "V",
+        "decorativeFoil": "foil-gold"
+      },
+      "attributes": {
+        "paperFormatFolded": [
+          "format-a6-pion",
+          "format-a6-poziom",
+          "format-dl-pion",
+          "format-dl-poziom",
+          "format-150-150",
+          "format-a5-pion",
+          "format-a5-poziom"
+        ],
+        "paperWeight": [
+          "matt-300g",
+          "matt-350g"
+        ],
+        "color": [
+          "4-0",
+          "4-4"
+        ],
+        "foil_varnish_pairs": [
+          { "foil": "soft-skin-front", "varnish": null },
+          { "foil": "soft-skin-front", "varnish": "uv-3d-selective-front" },
+          { "foil": "soft-skin-both-sides", "varnish": null },
+          { "foil": "soft-skin-both-sides", "varnish": "uv-3d-selective-front" },
+          { "foil": "soft-skin-both-sides", "varnish": "uv-3d-selective-both-sides" }
+        ]
+      },
+      "equivalent_weights_alias": {
+        "gloss-300g": "matt-300g"
+      }
+    },
+    "prod_13cards": {
+      "slug": "atvirukai-aukso-folija",
+      "name_lt": "Atvirukai A6 su aukso folija",
+      "name_source": "Kartki świąteczne",
+      "fixed_params": {
+        "paperFormat": "format-a6-pion",
+        "paperWeight": "matt-300g",
+        "decorativeFoil": "foil-gold"
+      },
+      "attributes": {
+        "color": [
+          "4-0",
+          "4-4"
+        ],
+        "foil": [
+          "soft-skin-front",
+          "soft-skin-both-sides"
+        ],
+        "envelopeParchment": [
+          null,
+          "white"
+        ]
+      }
+    },
+    "prod_75lux": {
+      "slug": "aplankai-aukso-folija",
+      "name_lt": "Aplankai (dėklai) su aukso folija",
+      "name_source": "Teczki ofertowe lux",
+      "fixed_params": {
+        "elastic": "elastic-none",
+        "decorativeFoil": "foil-gold"
+      },
+      "attributes": {
+        "folderFormat": [
+          "folder-standard-1-crease",
+          "folder-standard-2-crease",
+          "folder-standard-plus-2-crease"
+        ],
+        "paperWeight": [
+          "matt-350g",
+          "back-gc1-cardboard-300g-bottom-white"
+        ],
+        "color": [
+          "4-0",
+          "4-4"
+        ],
+        "foil_varnish_pairs": [
+          { "foil": "soft-skin-front", "varnish": null },
+          { "foil": "soft-skin-front", "varnish": "uv-3d-selective-front" },
+          { "foil": "soft-skin-both-sides", "varnish": null },
+          { "foil": "soft-skin-both-sides", "varnish": "uv-3d-selective-front" }
+        ]
+      }
+    },
+    "prod_55lux": {
+      "slug": "plano-plakatai-aukso-folija",
+      "name_lt": "Dideli plano lakštai ir plakatai su aukso folija (SRA3, A2+, B2+)",
+      "name_source": "Arkusze Plano Lux",
+      "fixed_params": {
+        "decorativeFoil": "foil-gold"
+      },
+      "attributes": {
+        "planoFormat": [
+          "format-sra3-pion",
+          "format-a2-plus-poziom",
+          "format-b2-plus-poziom"
+        ],
+        "paperWeight": [
+          "matt-250g",
+          "matt-300g",
+          "matt-350g"
+        ],
+        "color": [
+          "4-0",
+          "4-4"
+        ],
+        "foil_varnish_pairs": [
+          { "foil": "soft-skin-front", "varnish": null },
+          { "foil": "soft-skin-front", "varnish": "uv-3d-selective-front" },
+          { "foil": "soft-skin-both-sides", "varnish": null },
+          { "foil": "soft-skin-both-sides", "varnish": "uv-3d-selective-front" },
+          { "foil": "soft-skin-both-sides", "varnish": "uv-3d-selective-both-sides" }
+        ]
+      },
+      "equivalent_weights_alias": {
+        "gloss-250g": "matt-250g",
+        "gloss-300g": "matt-300g",
+        "gloss-350g": "matt-350g"
+      }
+    }
+  }
+}

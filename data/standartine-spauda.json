@@ -1,0 +1,139 @@
+{
+  "currency": "EUR",
+  "vat_rate": 0.21,
+  "price_basis": "net_ex_vat",
+  "source": "kainynas 2025 02 26.xlsx",
+  "products": {
+    "flyers": {
+      "id": "flyers",
+      "name": "Skrajutės / Lankstinukai",
+      "paper": "130 g kreidinis popierius",
+      "unit_label": "vnt.",
+      "volumes": [100, 200, 300, 500, 1000, 2000, 3000, 4000, 5000, 10000],
+      "variants": [
+        {
+          "id": "A6_4_0",
+          "format": "A6",
+          "dims": "105 × 148 mm",
+          "color": "4+0",
+          "folding": "none",
+          "label": "A6 · 4+0",
+          "offsetFrom": null,
+          "prices": [9, 13, 18, 25, 39, 50, 69, 86, 100, 170]
+        },
+        {
+          "id": "A6_4_4",
+          "format": "A6",
+          "dims": "105 × 148 mm",
+          "color": "4+4",
+          "folding": "none",
+          "label": "A6 · 4+4",
+          "offsetFrom": 10000,
+          "prices": [11, 17, 21, 33, 45, 70, 92, 105, 130, 210]
+        },
+        {
+          "id": "A5_4_0",
+          "format": "A5",
+          "dims": "148 × 210 mm",
+          "color": "4+0",
+          "folding": "none",
+          "label": "A5 · 4+0",
+          "offsetFrom": 5000,
+          "prices": [13, 20, 27, 39, 50, 82, 120, 155, 170, 250]
+        },
+        {
+          "id": "A5_4_4",
+          "format": "A5",
+          "dims": "148 × 210 mm",
+          "color": "4+4",
+          "folding": "none",
+          "label": "A5 · 4+4",
+          "offsetFrom": 5000,
+          "prices": [17, 24, 30, 48, 72, 105, 164, 225, 200, 270]
+        },
+        {
+          "id": "A4_4_0",
+          "format": "A4",
+          "dims": "210 × 297 mm",
+          "color": "4+0",
+          "folding": "none",
+          "label": "A4 · 4+0",
+          "offsetFrom": 4000,
+          "prices": [20, 35, 45, 50, 82, 152, 200, 220, 270, 410]
+        },
+        {
+          "id": "A4_4_4",
+          "format": "A4",
+          "dims": "210 × 297 mm",
+          "color": "4+4",
+          "folding": "none",
+          "label": "A4 · 4+4",
+          "offsetFrom": 2000,
+          "prices": [24, 45, 54, 72, 118, 200, 240, 280, 300, 440]
+        },
+        {
+          "id": "A4_4_4_folded",
+          "format": "A4",
+          "dims": "210 × 297 mm",
+          "color": "4+4",
+          "folding": "1_2_folds",
+          "label": "A4 · 4+4 (1 arba 2 lenkimai)",
+          "offsetFrom": 2000,
+          "prices": [30, 52, 64, 84, 130, 230, 270, 320, 350, 520]
+        },
+        {
+          "id": "A3_4_0",
+          "format": "A3",
+          "dims": "297 × 420 mm",
+          "color": "4+0",
+          "folding": "none",
+          "label": "A3 · 4+0",
+          "offsetFrom": 4000,
+          "prices": [30, 45, 57, 90, 160, 252, 290, 340, 400, 590]
+        }
+      ]
+    },
+    "business_cards": {
+      "id": "business_cards",
+      "name": "Vizitinės kortelės",
+      "format": "90 × 50 mm",
+      "paper": "350 g kreidinis silk popierius",
+      "unit_label": "vnt.",
+      "volumes": [100, 200, 300, 500, 1000],
+      "base_lead_time": "1–2 d. d.",
+      "addon_lead_time": "3–4 d. d.",
+      "base_prices": {
+        "4+0": [5, 10, 15, 22.5, 35],
+        "4+4": [8, 16, 24, 35, 60]
+      },
+      "addons": {
+        "lamination": {
+          "none": { "label": "Be laminavimo", "prices": [0, 0, 0, 0, 0] },
+          "gloss_matt": { "label": "Blizgus arba matinis 1+1", "prices": [3, 6, 7, 9, 13] },
+          "soft_touch": { "label": "Soft Touch 1+1", "prices": [6, 12, 14, 18, 26] }
+        },
+        "uv3d": {
+          "none": { "label": "Be 3D UV lako", "prices": [0, 0, 0, 0, 0] },
+          "1+0": { "label": "3D UV lakas 44 mic (1+0)", "prices": [15, 20, 30, 50, 80] },
+          "1+1": { "label": "3D UV lakas 44 mic (1+1)", "prices": [18, 32, 50, 57, 94] }
+        },
+        "rounding": {
+          "label": "Kampų apvalinimas",
+          "prices": [3, 4, 5, 10, 12]
+        }
+      }
+    },
+    "letterheads": {
+      "id": "letterheads",
+      "name": "Firminiai blankai",
+      "format": "A4",
+      "dims": "210 × 297 mm",
+      "color": "4+0",
+      "paper": "90 g ofsetinis popierius",
+      "unit_label": "vnt.",
+      "volumes": [100, 200, 300, 500, 1000, 2000, 3000, 4000, 5000, 10000],
+      "offsetFrom": 3000,
+      "prices": [18, 32, 41, 45, 76, 145, 195, 215, 235, 300]
+    }
+  }
+}

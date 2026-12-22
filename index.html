@@ -3,710 +3,157 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Indigo PRO — Spaudos Paslaugų Rinkos Kainų Skaičiuoklė</title>
+  <title>INDIGO PRO · Vidinė kainų skaičiuoklė (MVP 2.0)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/mvp.css">
 </head>
 <body>
-  <header class="app-header">
-    <div class="container header-inner">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <span>IP</span>
+  <header class="top-header">
+    <div class="top-header-inner">
+      <div class="brand-bar">
+        <div class="brand-left">
+          <div class="brand-mark" aria-hidden="true">IP</div>
+          <h1 class="brand-title">
+            INDIGO PRO<span class="brand-sep">·</span><span class="brand-sub">Vidinė kainų skaičiuoklė</span>
+          </h1>
         </div>
-        <div class="brand-text">
-          <div class="brand-title-row">
-            <h1>Indigo PRO</h1>
-          </div>
-          <p class="brand-sub">UAB „Indigo projektai“ · Gamybos ir rinkos kainų skaičiuoklė</p>
-        </div>
+        <div class="header-meta" id="headerMeta">Kraunami duomenys...</div>
       </div>
 
-      <nav class="main-nav" aria-label="Pagrindinė navigacija">
-        <button type="button" class="nav-tab is-active" data-tab="calculator">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="10" y2="10"/><line x1="12" y1="10" x2="14" y2="10"/><line x1="16" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="10" y2="14"/><line x1="12" y1="14" x2="14" y2="14"/><line x1="8" y1="18" x2="16" y2="18"/></svg>
-          Skaičiuoklė
+      <nav class="section-tabs" role="tablist" aria-label="Kainynų skyriai">
+        <button type="button" class="section-tab is-active" data-section="foil" role="tab" aria-selected="true">
+          Spauda su aukso folija
         </button>
-        <button type="button" class="nav-tab" data-tab="market">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
-          Rinkos Duomenų Bazė
-          <span class="nav-count" id="navCompetitorCount">10/10</span>
+        <button type="button" class="section-tab" data-section="standard" role="tab" aria-selected="false">
+          Standartinė spauda
         </button>
-        <button type="button" class="nav-tab" data-tab="history">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-          Pasiūlymų Istorija
-          <span class="nav-count" id="navHistoryCount">0</span>
+        <button type="button" class="section-tab" data-section="uv3d" role="tab" aria-selected="false">
+          3D UV lakavimas (A3)
         </button>
       </nav>
     </div>
+
+    <div class="product-strip-wrap" id="productStripWrap">
+      <div class="product-strip" id="productStrip" role="radiogroup" aria-label="Gaminiai">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
   </header>
 
-  <main class="container app-main">
-    <!-- TAB 1: CALCULATOR -->
-    <section id="tab-calculator" class="tab-panel is-active">
-      <div class="calc-layout">
-        <!-- LEFT COLUMN: INPUT CONFIGURATION -->
-        <div class="config-column">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h2>1. Gaminio ir užsakymo parametrai</h2>
-                <p class="card-subtitle">Gaminio specifikacija, spaudos technologija ir gamybos sąlygos</p>
+  <main class="app-shell">
+    <div class="workspace-grid">
+      <!-- LEFT COLUMN: CONFIGURATOR -->
+      <section class="config-panel" id="configPanel" aria-label="Gaminio konfigūratorius">
+        <!-- Populated dynamically -->
+      </section>
+
+      <!-- RIGHT COLUMN: ALL TIERS & INTERNAL CONTROLS -->
+      <section class="prices-panel" aria-label="Tiražai ir kainos">
+        <div class="internal-bar" id="internalBar">
+          <div class="internal-row">
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="coeffInput">Koeficientas</label>
+              <div class="ctrl-inline">
+                <input type="number" id="coeffInput" class="mini-input" min="0.1" max="5" step="0.05" value="1.00">
+                <button type="button" class="mini-btn" data-coeff="1">1.00</button>
+                <button type="button" class="mini-btn" data-coeff="1.2">1.20</button>
+                <button type="button" class="mini-btn" data-coeff="1.35">1.35</button>
+                <button type="button" class="mini-btn" data-coeff="1.5">1.50</button>
               </div>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnResetParams" title="Atstatyti pradinius parametrus">Atstatyti</button>
             </div>
 
-            <!-- Category Tabs & Product Type -->
-            <div class="form-section">
-              <div class="label-row">
-                <label class="section-label">1. Sritis ir gaminys</label>
-                <span class="hint-pill" id="productCountHint">17 gaminių</span>
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="discountInput">Nuolaida (%)</label>
+              <div class="ctrl-inline">
+                <input type="number" id="discountInput" class="mini-input" min="0" max="90" step="1" value="0">
+                <button type="button" class="mini-btn" data-discount="0">0 %</button>
+                <button type="button" class="mini-btn" data-discount="10">10 %</button>
+                <button type="button" class="mini-btn" data-discount="20">20 %</button>
+                <button type="button" class="mini-btn" data-discount="30">30 %</button>
+                <button type="button" class="mini-btn" data-discount="50">50 %</button>
               </div>
-              <div class="category-bar">
-                <div class="chip-group" id="categoryTabs" role="tablist" aria-label="Gaminių sritys">
-                  <!-- Populated by JS -->
+            </div>
+
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="costInput">Savikaina</label>
+              <div class="ctrl-inline">
+                <div class="seg-toggle" role="group" aria-label="Savikainos režimas">
+                  <button type="button" class="seg-btn is-active" data-cost-mode="pct">%</button>
+                  <button type="button" class="seg-btn" data-cost-mode="manual">€</button>
                 </div>
-                <input type="search" id="productSearchInput" class="search-input" placeholder="Paieška (pvz., 2027, tentai, UV)..." aria-label="Greita gaminio paieška">
-              </div>
-              <div class="product-grid" id="productGrid" role="radiogroup" aria-label="Spaudos gaminio tipas">
-                <!-- Populated by JS -->
-              </div>
-            </div>
-
-            <!-- Technologies -->
-            <div class="form-section" id="techSection">
-              <div class="label-row">
-                <label class="section-label">Spaudos technologija</label>
-                <span class="hint-pill" id="techHintBadge">Greita 1–2 d. d.</span>
-              </div>
-              <div class="chip-group" id="techChips" role="radiogroup" aria-label="Spaudos technologija">
-                <!-- Populated by JS -->
-              </div>
-            </div>
-
-            <!-- Variant / Format -->
-            <div class="form-section">
-              <div class="label-row">
-                <label class="section-label" id="variantLabel" for="variantChips">Variantas / Formatas</label>
-                <span class="hint-pill" id="productDimsHint"></span>
-              </div>
-              <div class="chip-group" id="variantChips" role="radiogroup" aria-label="Variantas arba formatas">
-                <!-- Populated by JS -->
-              </div>
-            </div>
-
-            <!-- Area Dimensions (only for m² products) -->
-            <div class="form-section area-box is-hidden" id="areaSection">
-              <div class="label-row">
-                <label class="section-label">Matmenys ir plotas (m²)</label>
-                <span class="hint-pill" id="areaCalcHint">1,00 m²</span>
-              </div>
-              <div class="chip-group" id="areaPresets">
-                <!-- Populated by JS -->
-              </div>
-              <div class="area-inputs-grid">
-                <div class="field">
-                  <label for="widthCmInput">Plotis (cm)</label>
-                  <input type="number" id="widthCmInput" min="5" max="5000" step="1" value="100">
-                </div>
-                <div class="field">
-                  <label for="heightCmInput">Aukštis (cm)</label>
-                  <input type="number" id="heightCmInput" min="5" max="5000" step="1" value="100">
-                </div>
-                <div class="area-summary-pill">
-                  <span>Bendras plotas</span>
-                  <strong id="totalAreaBadge">1,00 m²</strong>
-                </div>
-              </div>
-            </div>
-
-            <!-- Brochure pages (only for catalogs) -->
-            <div class="form-section is-hidden" id="pagesSection">
-              <div class="label-row">
-                <label class="section-label" for="pagesSelect">Puslapių skaičius (su viršeliu)</label>
-                <span class="hint-pill">Segimas kabėmis arba PUR</span>
-              </div>
-              <div class="chip-group" id="pagesChips">
-                <!-- Populated by JS -->
-              </div>
-            </div>
-
-            <!-- Quantity -->
-            <div class="form-section">
-              <div class="label-row">
-                <label class="section-label" for="quantityInput">Tiražas (kiekis, vnt.)</label>
-                <span class="hint-pill" id="quantityTierHint">100 vnt.</span>
-              </div>
-              <div class="chip-group" id="quantityPresets">
-                <!-- Populated by JS -->
-              </div>
-              <div class="quantity-controls">
-                <input type="range" id="quantitySlider" min="1" max="5000" step="1" value="100" aria-label="Tiražo slankiklis">
-                <div class="number-input-wrap">
-                  <input type="number" id="quantityInput" min="1" max="100000" step="1" value="100" aria-label="Pasirinktinis kiekis">
-                  <span>vnt.</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Print Sides -->
-            <div class="form-section">
-              <label class="section-label">Spaudos būdas</label>
-              <div class="segmented-control" id="sidesControl">
-                <button type="button" class="seg-btn" data-sides="4+0">
-                  <strong>Vienpusė (4+0)</strong>
-                  <span>Spalvota iš vienos pusės</span>
-                </button>
-                <button type="button" class="seg-btn is-active" data-sides="4+4">
-                  <strong>Dvipusė (4+4)</strong>
-                  <span>Spalvota iš abiejų pusių</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Material / Paper -->
-            <div class="form-section">
-              <label class="section-label" for="paperSelect">Medžiaga / Popierius</label>
-              <div class="radio-cards" id="paperOptions">
-                <!-- Populated by JS -->
-              </div>
-            </div>
-
-            <!-- Finishes & Post-press -->
-            <div class="form-section">
-              <div class="label-row">
-                <label class="section-label">Apdaila ir pospaudiminiai darbai</label>
-                <span class="hint-pill">Galima derinti kelis</span>
-              </div>
-              <div class="finish-grid" id="finishOptions">
-                <!-- Populated by JS -->
-              </div>
-              <div class="card-finish-suboptions is-hidden" id="cardFinishSuboptions">
-                <!-- Populated by JS for business card laminate / 3D UV options -->
-              </div>
-            </div>
-
-            <!-- Design / Layout optional toggle -->
-            <div class="form-section">
-              <label class="checkbox-card" id="designCard">
-                <input type="checkbox" id="includeDesign">
-                <div class="checkbox-card-body">
-                  <div class="checkbox-card-title">
-                    <strong>Reikalingas maketavimas / dizainas</strong>
-                    <span class="price-tag" id="designPriceTag">+10,00 € be PVM</span>
-                  </div>
-                  <p>Jei neturite paruošto spaudai PDF maketo (su 2–3 mm užlaidomis). Failų techninis patikrinimas – 0 €.</p>
-                </div>
-              </label>
-            </div>
-
-            <!-- Turnaround & Delivery -->
-            <div class="two-col-section">
-              <div class="form-section">
-                <label class="section-label">Gamybos terminas</label>
-                <div class="stack-options" id="turnaroundOptions">
-                  <label class="radio-pill is-selected">
-                    <input type="radio" name="turnaround" value="standard" checked>
-                    <div>
-                      <strong>Standartinis (1–3 d. d.)</strong>
-                      <span>Įprastas tarifas</span>
-                    </div>
-                  </label>
-                  <label class="radio-pill">
-                    <input type="radio" name="turnaround" value="urgent">
-                    <div>
-                      <strong>Skubus per 24 val.</strong>
-                      <span>+25% skubumo priemoka</span>
-                    </div>
-                  </label>
-                </div>
-              </div>
-
-              <div class="form-section">
-                <label class="section-label">Pristatymo būdas</label>
-                <div class="stack-options" id="deliveryOptions">
-                  <label class="radio-pill is-selected">
-                    <input type="radio" name="delivery" value="kaunas" checked>
-                    <div>
-                      <strong>Kaune (atsiėmimas / pristatymas)</strong>
-                      <span>0,00 €</span>
-                    </div>
-                  </label>
-                  <label class="radio-pill">
-                    <input type="radio" name="delivery" value="parcel">
-                    <div>
-                      <strong>Paštomatu į kitus miestus</strong>
-                      <span>+3,50 € be PVM</span>
-                    </div>
-                  </label>
-                  <label class="radio-pill">
-                    <input type="radio" name="delivery" value="courier">
-                    <div>
-                      <strong>Kurjeriu į kitus Lietuvos miestus</strong>
-                      <span>+5,50 € be PVM</span>
-                    </div>
-                  </label>
-                </div>
+                <input type="number" id="costInput" class="mini-input" min="0" max="50000" step="1" value="100">
               </div>
             </div>
           </div>
         </div>
 
-        <!-- RIGHT COLUMN: RESULTS, MARKET AVERAGE & COMPARISON -->
-        <div class="results-column">
-          <!-- Primary Offer Card -->
-          <div class="card offer-card">
-            <div class="offer-top">
-              <div>
-                <span class="offer-eyebrow" id="offerSummaryLine">Vizitinės kortelės · 100 vnt. · 4+4</span>
-                <h2 class="offer-heading">Indigo PRO Pasiūlymo Kaina</h2>
-              </div>
-              <div class="customer-mode-switch" id="customerModeSwitch" role="radiogroup" aria-label="Kainodaros režimas">
-                <button type="button" class="mode-btn is-active" data-customer-type="standard">Standartinis klientas</button>
-                <button type="button" class="mode-btn" data-customer-type="partner">Partneris / Kompanija</button>
-              </div>
-            </div>
+        <form class="custom-qty-bar" id="customQtyForm" novalidate>
+          <input
+            type="number"
+            id="customQtyInput"
+            class="custom-qty-input"
+            min="1"
+            step="1"
+            placeholder="Nuosavas tiražas (pvz., 750)"
+            aria-label="Nuosavas tiražas"
+          >
+          <button type="submit" class="btn-black">Pridėti</button>
+          <div id="customQtyErr" class="custom-qty-err is-hidden"></div>
+        </form>
 
-            <!-- Partner Pricing & Discount Control (visible in Partner mode) -->
-            <div class="partner-discount-box is-hidden" id="partnerDiscountBox">
-              <div class="partner-source-row is-hidden" id="partnerSourceRow">
-                <div class="partner-source-meta">
-                  <strong id="partnerSourceTitle">Oficialus partnerių kainynas</strong>
-                  <span id="partnerSourceNotes"></span>
-                </div>
-                <div class="customer-mode-switch" id="partnerSourceSwitch" role="radiogroup" aria-label="Partnerio kainodaros šaltinis">
-                  <button type="button" class="mode-btn is-active" data-partner-source="price_list">Kainynas (2025-02-26)</button>
-                  <button type="button" class="mode-btn" data-partner-source="market_discount">Rinkos bazė − %</button>
-                </div>
-              </div>
-              <div class="partner-discount-row">
-                <div class="partner-discount-label">
-                  <strong id="partnerDiscountHeading">Partnerio nuolaida nuo bazinės kainos</strong>
-                  <span id="partnerDiscountInfo">Prieš nuolaidą: 0,00 € · Nuolaida: -0,00 €</span>
-                </div>
-                <div class="partner-discount-controls">
-                  <div class="chip-group" id="partnerDiscountPresets">
-                    <!-- Populated dynamically by JS -->
-                  </div>
-                  <div class="number-input-wrap compact-input">
-                    <input type="number" id="partnerDiscountInput" min="0" max="95" step="1" value="50" aria-label="Partnerio nuolaidos procentas">
-                    <span>%</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="offer-prices-row">
-              <div class="price-box price-primary">
-                <span class="price-label" id="resOfferNetLabel">Galutinė kaina be PVM</span>
-                <strong class="price-value" id="resOfferNet">0,00 €</strong>
-                <span class="price-unit" id="resOfferUnitNet">0,000 € / vnt.</span>
-              </div>
-              <div class="price-box price-vat">
-                <span class="price-label">Su PVM (21%)</span>
-                <strong class="price-value" id="resOfferGross">0,00 €</strong>
-                <span class="price-unit" id="resVatAmount">PVM: 0,00 €</span>
-              </div>
-            </div>
-
-            <!-- Cost & Margin Verification Panel -->
-            <div class="margin-panel" id="marginPanel">
-              <div class="margin-panel-header">
-                <div>
-                  <strong>Savikainos ir maržos kontrolė (vidinė)</strong>
-                  <span class="margin-disclaimer" id="costDisclaimer">Orientacinė savikaina pagal koeficientą (ne iš apskaitos)</span>
-                </div>
-                <div class="margin-cost-inputs">
-                  <label class="inline-cost-field" title="Orientacinis gamybos savikainos koeficientas (%)">
-                    <span>Koef.</span>
-                    <input type="number" id="costCoeffInput" min="5" max="100" step="1" value="55">
-                    <span>%</span>
-                  </label>
-                  <label class="inline-cost-field manual-cost" title="Rankiniu būdu nustatyta savikaina be PVM (€)">
-                    <span>Rankinė</span>
-                    <input type="number" id="manualCostInput" min="0" step="0.01" placeholder="Auto">
-                    <span>€</span>
-                  </label>
-                  <button type="button" class="btn btn-ghost btn-xs is-hidden" id="btnResetManualCost">Atstatyti</button>
-                </div>
-              </div>
-
-              <div class="margin-kpis">
-                <div class="margin-kpi">
-                  <span>Savikaina (be PVM)</span>
-                  <strong id="resCostNet">0,00 €</strong>
-                </div>
-                <div class="margin-kpi">
-                  <span>Galutinė kaina (be PVM)</span>
-                  <strong id="resFinalNetCopy">0,00 €</strong>
-                </div>
-                <div class="margin-kpi" id="marginKpiBox">
-                  <span>Likusi marža</span>
-                  <strong id="resMarginVal">0,00 € (0,0 %)</strong>
-                </div>
-              </div>
-
-              <div class="margin-warning is-hidden" id="marginWarningBanner" role="alert"></div>
-            </div>
-
-            <div class="guidance-banner is-hidden" id="staffGuidanceBanner" role="note">
-              <strong>Darbuotojo orientyras (individualus įvertinimas):</strong>
-              <ul id="staffGuidanceList"></ul>
-            </div>
-
-            <!-- Action Buttons -->
-            <div class="action-buttons">
-              <button type="button" class="btn btn-primary" id="btnGeneratePdf">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>
-                Generuoti PDF pasiūlymą
-              </button>
-              <button type="button" class="btn btn-outline" id="btnSaveQuote" title="Išsaugoti šį skaičiavimą istorijoje">
-                Išsaugoti pasiūlymą
-              </button>
-              <button type="button" class="btn btn-outline" id="btnSendEmail">
-                Siųsti užklausą el. paštu
-              </button>
-              <button type="button" class="btn btn-outline" id="btnUrgentOrder">
-                Skubus užsakymas (24 val.)
-              </button>
-            </div>
+        <div>
+          <div class="tier-list-head" id="tierListHead">
+            <div>Tiražas</div>
+            <div class="align-right">Galutinė kaina</div>
+            <div class="align-right">Vieneto kaina</div>
+            <div class="align-right" id="internalColHead">Bazinė / Marža</div>
           </div>
-
-          <!-- Market Statistics KPIs -->
-          <div class="card">
-            <div class="card-header compact">
-              <div>
-                <h3>Rinkos kainų statistika (be PVM)</h3>
-                <p class="card-subtitle">Apskaičiuota pagal <strong id="activeShopsCount">10</strong> aktyvias Lietuvos spaustuves</p>
-              </div>
-              <div class="formula-toggle">
-                <label class="inline-switch" title="Pasirinkite skaičiavimo bazę: Vidurkis (K_vid × 0,95) arba Mediana (K_med × 0,95)">
-                  <span>Bazė:</span>
-                  <select id="pricingBaseMode" aria-label="Pasiūlymo bazė">
-                    <option value="average" selected>Vidurkis (K_vid × 0,95)</option>
-                    <option value="median">Mediana (K_med × 0,95)</option>
-                  </select>
-                </label>
-              </div>
-            </div>
-
-            <div class="stats-grid">
-              <div class="stat-tile">
-                <span class="stat-label">Mažiausia (K<sub>min</sub>)</span>
-                <strong class="stat-val" id="statMin">0,00 €</strong>
-                <span class="stat-sub" id="statMinShop">—</span>
-              </div>
-              <div class="stat-tile stat-highlight">
-                <span class="stat-label">Rinkos vidurkis (K<sub>vid</sub>)</span>
-                <strong class="stat-val" id="statAvg">0,00 €</strong>
-                <span class="stat-sub" id="statAvgGross">su PVM: 0,00 €</span>
-              </div>
-              <div class="stat-tile">
-                <span class="stat-label">Rinkos mediana (K<sub>med</sub>)</span>
-                <strong class="stat-val" id="statMed">0,00 €</strong>
-                <span class="stat-sub" id="statMedGross">su PVM: 0,00 €</span>
-              </div>
-              <div class="stat-tile">
-                <span class="stat-label">Didžiausia (K<sub>max</sub>)</span>
-                <strong class="stat-val" id="statMax">0,00 €</strong>
-                <span class="stat-sub" id="statMaxShop">—</span>
-              </div>
-            </div>
-
-            <!-- Market Range Scale -->
-            <div class="range-scale-wrap">
-              <div class="range-scale-header">
-                <span>Rinkos kainų skalė (bazinė gamyba be PVM)</span>
-                <span class="zone-badge" id="marketZoneBadge">Žema zona</span>
-              </div>
-              <div class="range-track" id="marketRangeTrack">
-                <div class="range-zones">
-                  <div class="zone zone-low"><span>Žema</span></div>
-                  <div class="zone zone-mid"><span>Vidutinė</span></div>
-                  <div class="zone zone-high"><span>Aukšta</span></div>
-                </div>
-                <div class="range-marker marker-avg" id="markerAvg" title="Rinkos vidurkis">
-                  <span class="marker-dot"></span>
-                  <span class="marker-label" id="markerAvgLabel">Vid.</span>
-                </div>
-                <div class="range-marker marker-offer" id="markerOffer" title="Indigo PRO pasiūlymas">
-                  <span class="marker-pin">Indigo PRO</span>
-                </div>
-              </div>
-              <div class="range-endpoints">
-                <span id="scaleMinLabel">Min: 0,00 €</span>
-                <span id="scaleMaxLabel">Max: 0,00 €</span>
-              </div>
-            </div>
-
-            <!-- Calculation Formula Breakdown -->
-            <details class="formula-details" open>
-              <summary>Kainodaros formulės išklotinė</summary>
-              <div class="breakdown-list" id="formulaBreakdown">
-                <!-- Populated by JS -->
-              </div>
-            </details>
-          </div>
-
-          <!-- Competitor Comparison Chart & Table -->
-          <div class="card">
-            <div class="card-header compact">
-              <div>
-                <h3>10 įmonių kainų palyginimas ir vidurkis</h3>
-                <p class="card-subtitle" id="comparisonSubtitle">Kiekvienos spaustuvės apskaičiuota kaina šiam užsakymui ir nuokrypis nuo vidurkio</p>
-              </div>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnGoToMarket">Redaguoti įkainius</button>
-            </div>
-
-            <div class="chart-container" id="competitorChart" aria-label="Spaustuvių kainų palyginimo grafikas">
-              <!-- SVG / HTML bar chart populated by JS -->
-            </div>
-
-            <div class="table-responsive">
-              <table class="data-table" id="competitorComparisonTable">
-                <thead>
-                  <tr>
-                    <th>Spaustuvė</th>
-                    <th class="num">Bazinė kaina<br><small>(be PVM)</small></th>
-                    <th class="num">Su apdaila/priedais<br><small>(be PVM)</small></th>
-                    <th class="num">Galutinė<br><small>(su PVM)</small></th>
-                    <th class="num" id="unitColHeader">Vnt. kaina<br><small>(be PVM)</small></th>
-                    <th class="num">Nuo vidurkio</th>
-                  </tr>
-                </thead>
-                <tbody id="competitorTableBody">
-                  <!-- Populated by JS -->
-                </tbody>
-              </table>
-            </div>
+          <div class="tier-list" id="tierList" role="radiogroup" aria-label="Tiražų kainos">
+            <!-- Populated dynamically -->
           </div>
         </div>
-      </div>
-    </section>
-
-    <!-- TAB 2: MARKET DATABASE MANAGEMENT -->
-    <section id="tab-market" class="tab-panel">
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2>Rinkos duomenų bazė ir konkurentų tarifai</h2>
-            <p class="card-subtitle">Valdykite Kauno ir Lietuvos spaustuvių įkainius. Visi pakeitimai išsaugomi automatiškai ir iš karto atnaujina vidurkį.</p>
-          </div>
-          <div class="header-actions">
-            <button type="button" class="btn btn-primary btn-sm" id="btnAddCompetitor">+ Pridėti spaustuvę</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btnExportJson">Eksportuoti JSON</button>
-            <label class="btn btn-secondary btn-sm file-btn">
-              Importuoti JSON
-              <input type="file" id="inputImportJson" accept=".json,application/json" hidden>
-            </label>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnResetDatabase">Atstatyti pradinius</button>
-          </div>
-        </div>
-
-        <div class="market-db-grid" id="marketDbCards">
-          <!-- Populated by JS -->
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 3: QUOTE HISTORY -->
-    <section id="tab-history" class="tab-panel">
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2>Išsaugotų pasiūlymų ir užsakymų istorija</h2>
-            <p class="card-subtitle">Anksčiau sugeneruoti komerciniai pasiūlymai bei skubūs 24 val. užsakymai</p>
-          </div>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnClearHistory">Išvalyti istoriją</button>
-        </div>
-        <div id="historyList" class="history-list">
-          <!-- Populated by JS -->
-        </div>
-      </div>
-    </section>
+      </section>
+    </div>
   </main>
 
-  <footer class="app-footer">
-    <div class="container footer-inner">
-      <div>
-        <strong>Indigo PRO · UAB „Indigo projektai“</strong> · Savanorių pr. 66, Kaunas · Tel. +370 37 203374 · <a href="mailto:spauda@indigopro.lt">spauda@indigopro.lt</a>
+  <footer class="sticky-footer" aria-label="Pasirinkto pasiūlymo santrauka">
+    <div class="sticky-footer-inner">
+      <div class="footer-summary">
+        <div class="footer-prod-line" id="footerProdLine">—</div>
+        <div class="footer-spec-line" id="footerSpecLine">—</div>
       </div>
-      <div>
-        <a href="https://www.indigopro.lt/" target="_blank" rel="noopener noreferrer">www.indigopro.lt</a> · Orientacinis rinkos kainų modelis (PVM 21%)
+
+      <div class="footer-totals">
+        <div class="footer-metric">
+          <span class="footer-lbl">Be PVM</span>
+          <span class="footer-val is-primary" id="footerNet">—</span>
+        </div>
+        <div class="footer-metric footer-metric-vat-only">
+          <span class="footer-lbl">PVM (21 %)</span>
+          <span class="footer-val" id="footerVat">—</span>
+        </div>
+        <div class="footer-metric">
+          <span class="footer-lbl">Su PVM</span>
+          <span class="footer-val" id="footerGross">—</span>
+        </div>
+        <div class="footer-metric footer-metric-margin">
+          <span class="footer-lbl">Marža</span>
+          <span class="footer-val" id="footerMargin">—</span>
+        </div>
+      </div>
+
+      <div class="footer-actions">
+        <button type="button" class="btn-outline" id="btnCopyLink">Kopijuoti nuorodą</button>
+        <button type="button" class="btn-black" id="btnCopyOffer">Kopijuoti pasiūlymą</button>
       </div>
     </div>
   </footer>
 
-  <!-- MODAL: ADD / EDIT COMPETITOR -->
-  <div class="modal-backdrop" id="competitorModal" aria-hidden="true">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="competitorModalTitle">
-      <div class="modal-header">
-        <h3 id="competitorModalTitle">Pridėti / redaguoti spaustuvę</h3>
-        <button type="button" class="modal-close" data-close-modal="competitorModal" aria-label="Uždaryti">&times;</button>
-      </div>
-      <form id="competitorForm" class="modal-body">
-        <input type="hidden" id="compId">
-        <div class="form-grid-2">
-          <div class="field">
-            <label for="compName">Įmonės pavadinimas *</label>
-            <input type="text" id="compName" required placeholder="pvz., Nauja Spaustuvė">
-          </div>
-          <div class="field">
-            <label for="compCity">Miestas *</label>
-            <input type="text" id="compCity" required placeholder="Kaunas">
-          </div>
-          <div class="field">
-            <label for="compWebsite">Svetainė</label>
-            <input type="text" id="compWebsite" placeholder="https://...">
-          </div>
-          <div class="field">
-            <label for="compSourceType">Duomenų šaltinis / pastaba</label>
-            <input type="text" id="compSourceType" placeholder="Viešas kainoraštis / Individualus įvertis">
-          </div>
-        </div>
-
-        <div class="modal-section-title">Kainodaros koeficientai ir baziniai įkainiai (be PVM, €)</div>
-        <p class="modal-hint">Įveskite orientacines šios įmonės bazines kainas populiariausiems kiekiams arba palikite numatytuosius dydžius. Skaičiuoklė automatiškai interpoliuos bet kokį tiražą.</p>
-
-        <div class="form-grid-3">
-          <div class="field">
-            <label for="rateCards100_1">Vizitinės 100 vnt. (4+0)</label>
-            <input type="number" step="0.01" min="1" id="rateCards100_1" required>
-          </div>
-          <div class="field">
-            <label for="rateCards100_2">Vizitinės 100 vnt. (4+4)</label>
-            <input type="number" step="0.01" min="1" id="rateCards100_2" required>
-          </div>
-          <div class="field">
-            <label for="rateCards500_2">Vizitinės 500 vnt. (4+4)</label>
-            <input type="number" step="0.01" min="1" id="rateCards500_2" required>
-          </div>
-          <div class="field">
-            <label for="rateFlyers100_1">Skrajutės A6 100 vnt. (4+0)</label>
-            <input type="number" step="0.01" min="1" id="rateFlyers100_1" required>
-          </div>
-          <div class="field">
-            <label for="rateFlyers1000_2">Skrajutės A6 1000 vnt. (4+4)</label>
-            <input type="number" step="0.01" min="1" id="rateFlyers1000_2" required>
-          </div>
-          <div class="field">
-            <label for="ratePosterA3">Plakatas A3 (1 vnt.)</label>
-            <input type="number" step="0.01" min="0.5" id="ratePosterA3" required>
-          </div>
-          <div class="field">
-            <label for="rateStickerPaper">Lipdukas pop. 100 vnt.</label>
-            <input type="number" step="0.01" min="1" id="rateStickerPaper" required>
-          </div>
-          <div class="field">
-            <label for="rateBrochureA5">Brošiūra A5 (1 vnt., 50 vnt. tir.)</label>
-            <input type="number" step="0.01" min="0.2" id="rateBrochureA5" required>
-          </div>
-          <div class="field">
-            <label for="rateLamination">Laminavimas (priedas €)</label>
-            <input type="number" step="0.1" min="0" id="rateLamination" required>
-          </div>
-          <div class="field">
-            <label for="rateCalendar2027">Kalendorius 2027 (3 d., 1 vnt.)</label>
-            <input type="number" step="0.05" min="0.5" id="rateCalendar2027" required>
-          </div>
-          <div class="field">
-            <label for="rateLetterhead100">Firminiai blankai 100 vnt.</label>
-            <input type="number" step="0.1" min="1" id="rateLetterhead100" required>
-          </div>
-          <div class="field">
-            <label for="rateNotepad100">Užrašų lapeliai 100 vnt.</label>
-            <input type="number" step="0.5" min="5" id="rateNotepad100" required>
-          </div>
-          <div class="field">
-            <label for="rateBannerM2">Tentas (1 m²)</label>
-            <input type="number" step="0.1" min="1" id="rateBannerM2" required>
-          </div>
-          <div class="field">
-            <label for="rateVinylM2">Viniliniai lipdukai (1 m²)</label>
-            <input type="number" step="0.1" min="1" id="rateVinylM2" required>
-          </div>
-          <div class="field">
-            <label for="rateCanvasM2">Spauda ant drobės (1 m²)</label>
-            <input type="number" step="0.5" min="5" id="rateCanvasM2" required>
-          </div>
-          <div class="field">
-            <label for="rateFlagM2">Vėliavos (1 m²)</label>
-            <input type="number" step="0.1" min="2" id="rateFlagM2" required>
-          </div>
-          <div class="field">
-            <label for="ratePlotterM2">Ploteriavimas (1 m²)</label>
-            <input type="number" step="0.1" min="2" id="ratePlotterM2" required>
-          </div>
-        </div>
-
-        <div class="form-grid-2">
-          <div class="field">
-            <label for="compMinOrder">Minimalus užsakymas (€ be PVM)</label>
-            <input type="number" step="0.5" min="0" id="compMinOrder" required>
-          </div>
-          <div class="field">
-            <label for="compRushMult">Skubumo (24 val.) koeficientas</label>
-            <input type="number" step="0.05" min="1" max="3" id="compRushMult" required>
-          </div>
-        </div>
-
-        <div class="checkbox-inline">
-          <input type="checkbox" id="compActive" checked>
-          <label for="compActive">Įtraukti šią spaustuvę į rinkos vidurkio skaičiavimą</label>
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" data-close-modal="competitorModal">Atšaukti</button>
-          <button type="submit" class="btn btn-primary">Išsaugoti spaustuvę</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODAL: 24H URGENT ORDER / EMAIL INQUIRY -->
-  <div class="modal-backdrop" id="orderModal" aria-hidden="true">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="orderModalTitle">
-      <div class="modal-header">
-        <h3 id="orderModalTitle">Skubus užsakymas per 24 val.</h3>
-        <button type="button" class="modal-close" data-close-modal="orderModal" aria-label="Uždaryti">&times;</button>
-      </div>
-      <form id="orderForm" class="modal-body">
-        <div class="order-summary-box" id="orderSummaryBox"></div>
-        <div class="form-grid-2">
-          <div class="field">
-            <label for="clientName">Kliento / įmonės pavadinimas *</label>
-            <input type="text" id="clientName" required placeholder="Vardas Pavardė arba UAB ...">
-          </div>
-          <div class="field">
-            <label for="clientEmail">El. paštas *</label>
-            <input type="email" id="clientEmail" required placeholder="klientas@imone.lt">
-          </div>
-          <div class="field">
-            <label for="clientPhone">Telefonas *</label>
-            <input type="tel" id="clientPhone" required placeholder="+370 6XX XXXXX">
-          </div>
-          <div class="field">
-            <label for="clientNotes">Pastabos / nuoroda į maketą</label>
-            <input type="text" id="clientNotes" placeholder="pvz., maketas paruoštas CMYK PDF">
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" id="btnCopyInquiry">Kopijuoti tekstą</button>
-          <a class="btn btn-outline" id="btnMailtoLink" href="mailto:spauda@indigopro.lt">Atidaryti el. pašto programą</a>
-          <button type="submit" class="btn btn-accent" id="btnConfirmOrder">Patvirtinti ir išsaugoti</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script defer src="js/partner-data.js"></script>
-  <script defer src="js/data.js"></script>
-  <script defer src="js/pricing.js"></script>
-  <script defer src="js/pdf.js"></script>
-  <script defer src="js/app.js"></script>
+  <script src="js/mvp-engine.js"></script>
+  <script src="js/mvp-app.js"></script>
 </body>
 </html>

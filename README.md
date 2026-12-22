@@ -1,46 +1,28 @@
-# Indigo PRO — Gamybos ir Rinkos Kainų Skaičiuoklė
+# Indigo PRO MVP 2.0 — Vidinė Kainų Skaičiuoklė
 
-Darbuotojams skirta UAB „Indigo projektai“ (**Indigo PRO**) spaudos ir lauko reklamos kainų skaičiuoklė su 10 Lietuvos spaustuvių rinkos kainų palyginimu, partnerių nuolaidų režimu, vidine savikainos/maržos kontrole ir komercinių pasiūlymų PDF generavimu.
+Vidinė UAB „Indigo projektai“ (**Indigo PRO**) vadybininkų kainų skaičiuoklė su „ChromaPrint“ stiliaus 2 sekundžių ergonomika, jungianti 3 tikslius kainynus (EUR be PVM + 21 % LT PVM):
 
-## Vieša nuoroda (GitHub Pages)
+1. **Spauda su aukso folija** — 7 dinamiškai per `fetch()` kraunami JSON kainynai (`data/*.json`), surinkti iš `chromaprint.lt` neto kainų be PVM ir be pristatymo.
+2. **Standartinė spauda** — tikslūs tarifai iš `kainynas 2025 02 26.xlsx` (`data/standartine-spauda.json`): skrajutės/lankstinukai (130 g), vizitinės kortelės (350 g silk + priedai), firminiai blankai (A4, 90 g).
+3. **3D UV lakavimas (A3)** — tikslūs tarifai iš `3D UV lakavimo kainos-IND-0.xls` (`data/3d-uv-lakavimas.json`): 22 / 36 / 61 / 80 / 100 mic (5–1 000 lapų).
 
-- **Skaičiuoklė:** https://pijuspestininkas-collab.github.io/indigo-pro-skaiciuokle/
-- **Automatiniai skaičiavimo testai:** https://pijuspestininkas-collab.github.io/indigo-pro-skaiciuokle/tests/test_pricing.html
+## Viešos nuorodos (GitHub Pages)
 
-## Pagrindinės galimybės
+- **Vidinė skaičiuoklė (MVP 2.0):** https://pijuspestininkas-collab.github.io/indigo-pro-skaiciuokle/
+- **Automatiniai kontroliniai testai:** https://pijuspestininkas-collab.github.io/indigo-pro-skaiciuokle/tests/test_pricing.html
 
-- **17 gaminių katalogas:**
-  - *Spaudos gaminiai:* vizitinės kortelės (įskaitant 24 val.), plakatai (A3–A0 ir nestandartiniai m²), 2027 m. kalendoriai, katalogai, bukletai, lankstinukai, skrajutės, firminiai blankai, atvirukai, kvietimai, užrašų lapeliai, lipdukai, spauda ant drobės (m²).
-  - *Lauko reklama (m²):* tentų spausdinimas, vėliavos, viniliniai lipdukai, lipnių plėvelių pjaustymas (ploteriavimas).
-- **Technologijos:** skaitmeninė, ofsetinė, plačiaformatė spauda ir šilkografija.
-- **10 įmonių rinkos vidurkis ir mediana:** `sirma.lt`, `greenprints.lt`, `skaitmena.lt`, `mangoprint.lt`, `tuka.lt`, `indigoprint.lt`, `spaudospaslaugos.lt`, `zuzus.lt`, `mreklama.lt`, `e-spaustuve.lt`.
-- **Partnerių režimas ir savikainos kontrolė:** perjungimas tarp standartinio kliento ir partnerio (numatyta 50 % nuolaida, keičiama rankiniu būdu), orientacinė arba rankinė savikaina be PVM, likusi marža (€ ir %) ir įspėjimas nukritus žemiau savikainos.
-- **PDF ir istorija:** komercinio pasiūlymo PDF generavimas naršyklėje ir pasiūlymų istorija (`localStorage`).
+## Pagrindinės funkcijos
 
-## Kaip atnaujinti kainas
+- **Visų tiražų kainos vienu metu:** aktyvi kortelė apvesta `2px solid #111111`, rodoma suma be PVM, su 21 % PVM, vieneto kaina ir vidinė informacija (bazinė neto kaina / gamybos terminas / marža).
+- **Nuosavas tiražas:** tarpinių kiekių skaičiavimas tiesine interpoliacija su žyma „Interpoliuota“.
+- **Vidinė kainodaros kontrolė (`localStorage` atskirai kiekvienam skyriui):** koeficientas, greiti nuolaidos mygtukai (`0–50 %` + rankinis), orientacinė (`%`) arba rankinė (`€`) savikaina ir įspėjimas nukritus žemiau savikainos.
+- **Švarus pasiūlymas klientui ir nuoroda kolegai:** priklijuota apatinė juosta leidžia vienu paspaudimu nukopijuoti lietuvišką pasiūlymą be vidinių savikainų/maržų arba nuorodą su dabartine konfigūracija URL parametruose.
 
-### 1. Greitas atnaujinimas naršyklėje (konkrečiam įrenginiui)
-1. Atidarykite skaičiuoklėje skirtuką **„Rinkos Duomenų Bazė“**.
-2. Prie norimos spaustuvės spauskite **„Redaguoti tarifus“** (arba pridėkite naują spaustuvę).
-3. Norėdami perkelti tuos pačius įkainius kitiems darbuotojams, paspauskite **„Eksportuoti JSON“** ir kitoje naršyklėje naudokite **„Importuoti JSON“**.
+## Duomenų atnaujinimas
 
-### 2. Nuolatinis atnaujinimas visiems darbuotojams (per GitHub)
-1. Atsidarykite failą `js/data.js` ir pakoreguokite `DEFAULT_COMPETITORS` masyvo įkainius (be PVM) arba `PRODUCTS` / `FINISHES` nustatymus.
-2. Jei reikia, kad visų darbuotojų naršyklės iškart pamirštų seną `localStorage` kešą ir užkrautų naujus numatytuosius įkainius, padidinkite versiją rakte `STORAGE_KEYS.COMPETITORS` (pvz., iš `indigo_pro_competitors_v3` į `indigo_pro_competitors_v4`).
-3. Pakeiskite failą GitHub repozitorijoje (`Commit changes` arba `git push`) — GitHub Pages svetainė atsinaujins automatiškai per 1–2 minutes.
-4. Prieš publikuodami galite atidaryti `tests/test_pricing.html` ir įsitikinti, kad visi testai praeina (`ALL TESTS PASSED`).
-
-## Projekto struktūra
-
-```text
-├── index.html              # Pagrindinis skaičiuoklės puslapis
-├── css/
-│   └── styles.css          # Šviesus B2B dizainas
-├── js/
-│   ├── data.js             # Gaminių katalogas, technologijos, 10 įmonių tarifai
-│   ├── pricing.js          # Kainodaros, ploto (m²), nuolaidų ir maržos variklis
-│   ├── pdf.js              # Komercinio PDF pasiūlymo generavimas
-│   └── app.js              # Sąsajos valdiklis ir istorija
-└── tests/
-    └── test_pricing.html   # Automatiniai skaičiavimo testai naršyklėje
-```
+- Folijavimo kainų surinkimas ir eksportas:
+  ```powershell
+  py scripts/scrape_chroma_foil.py --product prod_13b
+  py scripts/scrape_chroma_foil.py --all --export-only
+  ```
+- Standartinės spaudos ir 3D UV kainynai saugomi tiesiogiai failuose `data/standartine-spauda.json` ir `data/3d-uv-lakavimas.json`.

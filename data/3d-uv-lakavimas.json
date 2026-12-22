@@ -1,0 +1,42 @@
+{
+  "currency": "EUR",
+  "vat_rate": 0.21,
+  "price_basis": "net_ex_vat",
+  "source": "3D UV lakavimo kainos-IND-0.xls",
+  "name": "3D UV lakavimas (A3)",
+  "conditions": "A3 lakštas, dengiant iki 10 % ploto, iš vienos pusės (1+0), popieriaus storis maks. 0,45 mm",
+  "unit_label": "lapų",
+  "volumes": [5, 10, 25, 50, 100, 150, 200, 300, 400, 500, 600, 700, 800, 900, 1000],
+  "thicknesses": [
+    {
+      "id": "22mic",
+      "label": "22 mic („šilkografinis“)",
+      "short": "22 mic",
+      "prices": [15, 20, 31.25, 35.1, 36.3, 37.5, 38.8, 41.1, 43.6, 46, 51, 53.9, 56, 58.5, 61]
+    },
+    {
+      "id": "36mic",
+      "label": "36 mic",
+      "short": "36 mic",
+      "prices": [15, 20, 32, 40, 45, 52.5, 57.6, 67.2, 83.2, 90, 93.6, 106.4, 118.4, 129.6, 136]
+    },
+    {
+      "id": "61mic",
+      "label": "61 mic",
+      "short": "61 mic",
+      "prices": [15, 20, 32.5, 42.5, 50, 60, 72, 84, 104, 110, 117, 133, 148, 162, 170]
+    },
+    {
+      "id": "80mic",
+      "label": "80 mic",
+      "short": "80 mic",
+      "prices": [17.5, 25, 42.25, 45.5, 58.5, 78, 93.6, 109.2, 135.2, 140, 152.1, 172.9, 192.4, 210.6, 221]
+    },
+    {
+      "id": "100mic",
+      "label": "100 mic",
+      "short": "100 mic",
+      "prices": [17.5, 30, 52, 56, 72, 96, 115.2, 134.4, 166.4, 175, 187.2, 212.8, 236.8, 259.2, 272]
+    }
+  ]
+}
