@@ -572,6 +572,73 @@
       return diffs;
     }
 
+    function round2(n) {
+      return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+    }
+
+    function applyAiDraftChanges(changes, summaryLabel) {
+      const check = validateAiDraftChanges(draft, changes);
+      if (!check.ok) {
+        return { ok: false, error: check.errors[0], errors: check.errors };
+      }
+      if (!check.validChanges.length) {
+        return { ok: false, error: "AI nepateikė jokių naujų kainų pakeitimų." };
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+      pushUndo("AI juodraštis: " + (summaryLabel || check.validChanges.length + " pozic."));
+
+      let appliedCount = 0;
+      for (const ch of check.validChanges) {
+        const val = round2(ch.newVal);
+        if (ch.kind === "indigo_flyer") {
+          const v = draft.standartineSpauda.products.flyers.variants.find((x) => x.id === ch.variantId);
+          if (v && v.prices[ch.qtyIdx] !== val) {
+            v.prices[ch.qtyIdx] = val;
+            appliedCount++;
+          }
+        } else if (ch.kind === "indigo_card") {
+          const bc = draft.standartineSpauda.products.business_cards;
+          let arr = null;
+          if (ch.group === "base") arr = bc.base_prices[ch.key];
+          else if (ch.group === "lamination" || ch.group === "uv3d") arr = bc.addons[ch.group][ch.key].prices;
+          else if (ch.group === "rounding") arr = bc.addons.rounding.prices;
+          if (arr && arr[ch.qtyIdx] !== val) {
+            arr[ch.qtyIdx] = val;
+            appliedCount++;
+          }
+        } else if (ch.kind === "indigo_lh") {
+          const lh = draft.standartineSpauda.products.letterheads;
+          if (lh.prices[ch.qtyIdx] !== val) {
+            lh.prices[ch.qtyIdx] = val;
+            appliedCount++;
+          }
+        } else if (ch.kind === "uv3d") {
+          const th = draft.uv3dLakavimas.thicknesses.find((x) => x.id === ch.thicknessId);
+          if (th && th.prices[ch.qtyIdx] !== val) {
+            th.prices[ch.qtyIdx] = val;
+            appliedCount++;
+          }
+        } else if (ch.kind === "sirma_price") {
+          const prod = draft.sirmaKainos.products.find((p) => p.id === ch.productId);
+          const variant = prod && prod.variants.find((v) => v.id === ch.variantId);
+          const entry = variant && variant.entries[ch.entryIdx];
+          if (entry && entry.priceNet !== val) {
+            entry.priceNet = val;
+            entry.checkedAt = today;
+            appliedCount++;
+          }
+        }
+      }
+
+      if (appliedCount === 0) {
+        history.pop();
+        return { ok: false, error: "Visos AI pasiūlytos kainos jau sutampa su dabartiniu juodraščiu." };
+      }
+
+      return { ok: true, appliedCount };
+    }
+
     return {
       getDraft: () => draft,
       getOriginal: () => original,
@@ -585,6 +652,7 @@
       setSirmaPrice,
       addQuoteOnlyPrice,
       setFoilOverridePrice,
+      applyAiDraftChanges,
       revertSingleDiff,
       computeDiff,
     };
@@ -754,7 +822,12 @@
       );
       const data = await resp.json().catch(() => ({}));
       if (resp.ok && data.ok) {
-        return { ok: true, backupMeta: data.backupMeta || null };
+        return {
+          ok: true,
+          backupMeta: data.backupMeta || null,
+          aiConfigured: Boolean(data.aiConfigured),
+          aiProvider: data.aiProvider || null,
+        };
       }
       return { ok: false, status: resp.status, error: data.error || "Neteisingas slaptažodis." };
     } catch (_) {
@@ -882,16 +955,273 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  // ==================== AI DRAFT VALIDATION & REQUEST (DATA-ONLY) ====================
+
+  const ALLOWED_AI_CHANGE_KINDS = new Set([
+    "indigo_flyer",
+    "indigo_card",
+    "indigo_lh",
+    "uv3d",
+    "sirma_price",
+  ]);
+
+  function validateAiDraftChanges(catalog, changes) {
+    const errors = [];
+    const validChanges = [];
+    if (!Array.isArray(changes)) {
+      return { ok: false, errors: ["AI pakeitimų sąrašas privalo būti masyvas."], validChanges: [] };
+    }
+
+    const std = catalog && catalog.standartineSpauda && catalog.standartineSpauda.products;
+    const uv = catalog && catalog.uv3dLakavimas;
+    const sirmaProds = (catalog && catalog.sirmaKainos && catalog.sirmaKainos.products) || [];
+
+    for (let i = 0; i < changes.length; i++) {
+      const ch = changes[i];
+      if (!ch || typeof ch !== "object") {
+        errors.push("Pakeitimas #" + (i + 1) + ": neteisingas įrašas.");
+        continue;
+      }
+      if (!ALLOWED_AI_CHANGE_KINDS.has(ch.kind)) {
+        errors.push(
+          "Neleidžiamas pakeitimo tipas („" +
+            String(ch.kind || "") +
+            "“). AI gali keisti tik kainoraščio kainas, ne kodą ar formules."
+        );
+        continue;
+      }
+      const newVal = Number(ch.newVal);
+      if (!isValidPrice(newVal)) {
+        errors.push(
+          (ch.label || ch.kind) + ": AI pasiūlė neigiamą arba neteisingą kainą (" + ch.newVal + ")."
+        );
+        continue;
+      }
+
+      if (ch.kind === "indigo_flyer") {
+        const v = std && std.flyers && (std.flyers.variants || []).find((x) => x.id === ch.variantId);
+        const qi = Number(ch.qtyIdx);
+        if (!v || !Number.isInteger(qi) || qi < 0 || qi >= v.prices.length) {
+          errors.push("Skrajutės: nerasta pozicija (" + ch.variantId + ").");
+          continue;
+        }
+        validChanges.push({ ...ch, qtyIdx: qi, oldVal: v.prices[qi], newVal });
+      } else if (ch.kind === "indigo_card") {
+        const bc = std && std.business_cards;
+        const qi = Number(ch.qtyIdx);
+        let arr = null;
+        if (bc) {
+          if (ch.group === "base") arr = bc.base_prices && bc.base_prices[ch.key];
+          else if (ch.group === "lamination" || ch.group === "uv3d") {
+            arr = bc.addons && bc.addons[ch.group] && bc.addons[ch.group][ch.key] && bc.addons[ch.group][ch.key].prices;
+          } else if (ch.group === "rounding") {
+            arr = bc.addons && bc.addons.rounding && bc.addons.rounding.prices;
+          }
+        }
+        if (!arr || !Number.isInteger(qi) || qi < 0 || qi >= arr.length) {
+          errors.push("Vizitinės: nerasta pozicija (" + ch.group + "/" + ch.key + ").");
+          continue;
+        }
+        validChanges.push({ ...ch, qtyIdx: qi, oldVal: arr[qi], newVal });
+      } else if (ch.kind === "indigo_lh") {
+        const lh = std && std.letterheads;
+        const qi = Number(ch.qtyIdx);
+        if (!lh || !Number.isInteger(qi) || qi < 0 || qi >= lh.prices.length) {
+          errors.push("Firminiai blankai: nerasta pozicija.");
+          continue;
+        }
+        validChanges.push({ ...ch, qtyIdx: qi, oldVal: lh.prices[qi], newVal });
+      } else if (ch.kind === "uv3d") {
+        const th = uv && (uv.thicknesses || []).find((x) => x.id === ch.thicknessId);
+        const qi = Number(ch.qtyIdx);
+        if (!th || !Number.isInteger(qi) || qi < 0 || qi >= th.prices.length) {
+          errors.push("3D UV lakavimas: nerasta pozicija (" + ch.thicknessId + ").");
+          continue;
+        }
+        validChanges.push({ ...ch, qtyIdx: qi, oldVal: th.prices[qi], newVal });
+      } else if (ch.kind === "sirma_price") {
+        const prod = sirmaProds.find((p) => p.id === ch.productId && p.hasPublicPrices);
+        const variant = prod && (prod.variants || []).find((v) => v.id === ch.variantId);
+        const ei = Number(ch.entryIdx);
+        const entry = variant && Number.isInteger(ei) && ei >= 0 ? variant.entries[ei] : null;
+        if (!entry) {
+          errors.push("sirma.lt: nerastas įrašas (" + ch.productId + ").");
+          continue;
+        }
+        validChanges.push({ ...ch, entryIdx: ei, oldVal: entry.priceNet, newVal });
+      }
+    }
+
+    return { ok: errors.length === 0, errors, validChanges };
+  }
+
+  async function requestAiDraft(prompt, catalog, password, opts) {
+    const o = opts || {};
+    const cleanPrompt = String(prompt || "").trim();
+    if (!cleanPrompt) {
+      return { ok: false, error: "Įveskite trumpą komandą AI asistentui." };
+    }
+
+    const fetchFn = o.fetchFn || (typeof fetch === "function" ? fetch.bind(window) : null);
+    const apiBase = getApiBase(o.apiBase);
+
+    if (!apiBase || !fetchFn) {
+      return {
+        ok: false,
+        unconfigured: true,
+        error:
+          "AI asistentas laukia Cloudflare Worker adreso ir AI API rakto nustatymo. Rankinis redagavimas ir juodraštis veikia įprastai.",
+      };
+    }
+
+    try {
+      const resp = await fetchWithTimeout(
+        fetchFn,
+        apiBase + "/api/assistant/draft",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Admin-Password": String(password || ""),
+          },
+          body: JSON.stringify({
+            prompt: cleanPrompt,
+            catalog,
+            partnerDiscountPct: o.partnerDiscountPct != null ? Number(o.partnerDiscountPct) : 50,
+            costPct: o.costPct != null ? Number(o.costPct) : 60,
+          }),
+        },
+        o.timeoutMs || 20000
+      );
+      const data = await resp.json().catch(() => ({}));
+
+      if (resp.status === 404 || (resp.status === 503 && data && data.configured === false)) {
+        return {
+          ok: false,
+          unconfigured: true,
+          status: resp.status,
+          error:
+            (data && data.error) ||
+            "AI asistentas laukia Cloudflare Worker nustatymo (POST /api/assistant/draft ir AI API rakto). Rankinis redagavimas ir juodraštis veikia įprastai.",
+        };
+      }
+
+      if (!resp.ok || !data || !data.ok) {
+        return {
+          ok: false,
+          blocked: Boolean(data && data.blocked),
+          status: resp.status,
+          error: (data && data.error) || "AI užklausa nepavyko (HTTP " + resp.status + ").",
+        };
+      }
+
+      const changes = Array.isArray(data.changes) ? data.changes : [];
+      const validation = validateAiDraftChanges(catalog, changes);
+      if (!validation.ok) {
+        return {
+          ok: false,
+          validationErrors: validation.errors,
+          error: "AI juodraštis atmestas validacijos metu: " + validation.errors[0],
+        };
+      }
+
+      return {
+        ok: true,
+        provider: data.provider || null,
+        summary: data.summary || "AI juodraštis paruoštas.",
+        changes: validation.validChanges,
+        warnings: Array.isArray(data.warnings) ? data.warnings : [],
+        auditFindings: Array.isArray(data.auditFindings) ? data.auditFindings : [],
+        auditFindingsTotal: Number(data.auditFindingsTotal || 0),
+      };
+    } catch (_) {
+      return {
+        ok: false,
+        offline: true,
+        error:
+          "Nepavyko pasiekti Cloudflare Worker AI asistento (" +
+          apiBase +
+          "). Rankinis redagavimas ir juodraštis veikia įprastai.",
+      };
+    }
+  }
+
+  // ==================== IMPROVEMENT HANDOFF TO ANTIGRAVITY ====================
+
+  function getGithubRepo(explicitRepo) {
+    if (explicitRepo != null) return String(explicitRepo).trim();
+    if (typeof window !== "undefined" && window.INDIGO_GITHUB_REPO) {
+      return String(window.INDIGO_GITHUB_REPO).trim();
+    }
+    return "";
+  }
+
+  function buildImprovementRequest(fields) {
+    const f = fields || {};
+    const description = String(f.description || "").trim();
+    if (!description) {
+      return { ok: false, error: "Įrašykite pageidaujamo pakeitimo aprašymą." };
+    }
+
+    const windowLabel = String(f.windowLabel || "Visi langai / Bendra sąsaja").trim();
+    const productName = String(f.productName || "—").trim();
+    const requestType = String(f.requestType || "Nauja funkcija / UI pakeitimas").trim();
+    const screenshotNote = String(f.screenshotNote || "").trim();
+    const reporter = String(f.reporter || "").trim();
+    const pageUrl = String(f.pageUrl || (typeof window !== "undefined" ? window.location.href : "")).trim();
+    const viewport =
+      String(f.viewport || (typeof window !== "undefined" ? window.innerWidth + "×" + window.innerHeight + " px" : "")).trim();
+    const dateStr = new Date().toISOString().slice(0, 16).replace("T", " ");
+
+    const title = "[Indigo PRO tobulinimas] " + windowLabel + (productName && productName !== "—" ? " · " + productName : "");
+
+    const lines = [
+      "INDIGO PRO · TOBULINIMO UŽKLAUSA (ANTIGRAVITY)",
+      "Data: " + dateStr,
+      "Tipas: " + requestType,
+      "Langas: " + windowLabel,
+      "Gaminys / skiltis: " + productName,
+    ];
+    if (reporter) lines.push("Siūlo: " + reporter);
+    if (viewport) lines.push("Ekranas: " + viewport);
+    if (pageUrl) lines.push("Nuoroda: " + pageUrl);
+    lines.push("", "Aprašymas:", description);
+    if (screenshotNote) {
+      lines.push("", "Ekrano nuotraukos pastaba:", screenshotNote);
+    }
+    lines.push(
+      "",
+      "Pastaba: kodo, dizaino, PVM ir formulių pakeitimai atliekami tik per Antigravity / GitHub (ne naršyklėje)."
+    );
+
+    const text = lines.join("\n");
+    const repo = getGithubRepo(f.githubRepo);
+    const githubIssueUrl = repo
+      ? "https://github.com/" +
+        repo +
+        "/issues/new?title=" +
+        encodeURIComponent(title) +
+        "&body=" +
+        encodeURIComponent(text)
+      : "";
+
+    return { ok: true, title, text, githubIssueUrl };
+  }
+
   root.IndigoSync = {
     getApiBase,
     setApiBase,
+    getGithubRepo,
     formatTimestampLt,
     validateCatalogPayload,
+    validateAiDraftChanges,
     createDraftManager,
     loadCatalog,
     verifyAdminPassword,
     saveCatalog,
     restoreCatalog,
+    requestAiDraft,
+    buildImprovementRequest,
     downloadCatalogBackupJson,
     saveLocalSnapshot,
     restoreLocalSnapshot,

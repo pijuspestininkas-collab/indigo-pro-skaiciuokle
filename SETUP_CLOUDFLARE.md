@@ -35,16 +35,25 @@ id = "JŪSŲ_KV_NAMESPACE_ID"
 
 ---
 
-## 3. Administratoriaus slaptažodžio nustatymas (`ADMIN_PASSWORD`)
+## 3. Administratoriaus slaptažodžio ir AI rakto nustatymas
 
-Slaptažodis saugomas **tik Cloudflare serveryje** (niekada neįrašomas į HTML/JS ar GitHub):
+Slaptažodis ir AI API raktas saugomi **tik Cloudflare serveryje** (niekada neįrašomi į HTML/JS ar GitHub):
 
 ```bash
 wrangler secret put ADMIN_PASSWORD
 ```
 
-Įveskite tvirtą slaptažodį ir paspauskite `Enter`.  
-Norėdami vėliau pakeisti slaptažodį, tiesiog pakartokite tą pačią komandą.
+Norėdami įjungti „AI asistentą kainoms“ (`POST /api/assistant/draft`), pridėkite Gemini arba OpenAI API raktą serverio paslaptimi:
+
+```bash
+# 1 variantas (Gemini):
+wrangler secret put GEMINI_API_KEY
+
+# arba 2 variantas (OpenAI):
+wrangler secret put OPENAI_API_KEY
+```
+
+Kol AI raktas nesukonfigūruotas, sąsaja parodo aiškų pranešimą, o visas rankinis redagavimas, juodraštis ir publikavimas veikia įprastai.
 
 ---
 
@@ -78,5 +87,6 @@ window.INDIGO_API_BASE = "https://indigo-pro-catalog-api.<jusu-paskyra>.workers.
 - `POST /api/auth/verify` — slaptažodžio patikra prieš atidarant „Redaguoti kainoraštį“.
 - `PUT /api/catalog` — atnaujina bendrą kainoraštį, validuoja kainas ir **automatiškai išsaugo ankstesnę versiją į `catalog:backup`**.
 - `POST /api/catalog/restore` — vienu paspaudimu atkuria `catalog:backup` versiją visiems darbuotojams.
+- `POST /api/assistant/draft` — slaptažodžiu apsaugotas duomenų AI asistentas (grąžina tik struktūrizuotus kainų pakeitimus į juodraštį ir maržos patikrą; kodo ir formulių nekeičia).
 
 Jei serveris laikinai nepasiekiamas arba `window.INDIGO_API_BASE` paliktas tuščias, skaičiuoklė automatiškai veikia su vietiniais JSON failais ir rodo būseną **„Vietinė kopija (neprisijungta prie serverio)“**.

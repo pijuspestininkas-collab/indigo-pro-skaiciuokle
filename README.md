@@ -33,9 +33,11 @@ Remiasi 7 patvirtintais `chromaprint.lt` JSON failais (`data/*-aukso-folija.json
 - **Partnerio nuolaidos** (`0 %`, `20 %`, `30 %`, `50 %` ir rankinis `0–100 %`), koeficientas, `21 %` PVM, savikainos / maržos kontrolė, matavimo vienetai (`vnt.`, `lapai`, `m²`) ir skaidri formulė.
 - **Švarus pasiūlymo kopijavimas klientui** (be vidinės savikainos, maržos ar šaltinių nuorodų) ir nuorodos kopijavimas kolegai.
 
-## Saugus kainoraščio redagavimas ir komandos sinchronizavimas
+## Saugus kainoraščio redagavimas, AI asistentas ir tobulinimų srautas
 - **„Redaguoti kainoraštį“** mygtukas viršuje apsaugotas serveryje tikrinamu slaptažodžiu (`POST /api/auth/verify`).
 - Keičiamos tik kainos (be PVM) arba pridedamos kainos „tik užklausa“ pozicijoms (su data ir šaltiniu); formulės, 21 % PVM ir maržos skaičiavimas užrakinti.
+- **„AI asistentas kainoms“** (matomas tik prisijungus su administratoriaus slaptažodžiu): priima trumpas lietuviškas komandas per serverio `POST /api/assistant/draft` (AI API raktas saugomas tik Cloudflare Worker serveryje), niekada nekeičia kodo/formulių ir nekuria kainų iš niekur — tik pateikia struktūrizuotą juodraštį į „Sena vs. Nauja“ bei maržos patikrą.
+- **„Pasiūlyti tobulinimą“**: paprasta forma visiems darbuotojams (langas, gaminys, aprašymas, ekrano nuotraukos pastaba), sugeneruojanti paruoštą užklausą kopijavimui į Antigravity arba naujam GitHub Issue.
 - **Juodraštis („Sena vs. Nauja“)** su validacija ir 2 atstatymo lygiais:
   1. **„Atšaukti pakeitimą“** — juodraščio Undo prieš publikuojant.
   2. **„Grąžinti ankstesnę versiją“** — po publikavimo vienu paspaudimu atkuria automatiškai išsaugotą `backup` versiją visiems darbuotojams (`POST /api/catalog/restore`).

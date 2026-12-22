@@ -21,12 +21,13 @@
     const sheet = options.sheetEl;
     const getLiveCatalog = options.getLiveCatalog;
     const getSyncState = options.getSyncState;
+    const getCurrentContext = options.getCurrentContext || function () { return {}; };
     const onCatalogPublished = options.onCatalogPublished;
     const onNotify = options.onNotify || function () {};
 
     const ed = {
       isOpen: false,
-      step: "auth", // "auth" | "edit"
+      step: "auth", // "auth" | "edit" | "feedback"
       mode: "remote", // "remote" | "local"
       password: "",
       editorName: "",
@@ -34,7 +35,22 @@
       authError: "",
       busy: false,
 
-      activeSection: "indigo", // "indigo" | "uv3d" | "sirma" | "quote_add"
+      aiConfigured: false,
+      aiProvider: null,
+      aiPrompt: "",
+      aiBusy: false,
+      aiError: "",
+      aiResult: null,
+
+      fbWindow: "1 · Indigo PRO kainoraštis",
+      fbProduct: "",
+      fbType: "Nauja funkcija / UI pakeitimas",
+      fbDesc: "",
+      fbScreenshot: "",
+      fbReporter: "",
+      fbError: "",
+
+      activeSection: "indigo", // "indigo" | "uv3d" | "sirma" | "quote_add" | "ai_assistant" | "feedback"
       sirmaProdId: "skrajutes",
       sirmaVariantId: "",
       quoteProdId: "atvirukai",
@@ -45,14 +61,35 @@
       draftMgr: null,
     };
 
+    function prefillFeedbackContext() {
+      const ctx = getCurrentContext() || {};
+      if (ctx.windowLabel) ed.fbWindow = ctx.windowLabel;
+      if (ctx.productName && !ed.fbProduct) ed.fbProduct = ctx.productName;
+    }
+
     function open() {
       ed.isOpen = true;
       ed.step = "auth";
       ed.authError = "";
       ed.statusMsg = "";
       ed.validationErrors = [];
+      ed.aiError = "";
+      ed.aiResult = null;
       ed.apiUrl = S.getApiBase();
       ed.password = "";
+      prefillFeedbackContext();
+      modal.classList.remove("is-hidden");
+      document.body.style.overflow = "hidden";
+      render();
+    }
+
+    function openFeedback() {
+      ed.isOpen = true;
+      ed.step = "feedback";
+      ed.fbError = "";
+      const ctx = getCurrentContext() || {};
+      if (ctx.windowLabel) ed.fbWindow = ctx.windowLabel;
+      ed.fbProduct = ctx.productName || "";
       modal.classList.remove("is-hidden");
       document.body.style.overflow = "hidden";
       render();
@@ -62,17 +99,27 @@
       ed.isOpen = false;
       ed.password = "";
       ed.draftMgr = null;
+      ed.aiResult = null;
+      ed.aiError = "";
       modal.classList.add("is-hidden");
       document.body.style.overflow = "";
     }
 
-    function startEditorSession(mode) {
+    function startEditorSession(mode, authMeta) {
       ed.mode = mode;
       ed.step = "edit";
       ed.authError = "";
       ed.statusMsg = "";
       ed.validationErrors = [];
       ed.quoteFormErr = "";
+      ed.aiConfigured = mode === "remote" && Boolean(authMeta && authMeta.aiConfigured);
+      ed.aiProvider = mode === "remote" && authMeta ? authMeta.aiProvider || null : null;
+      ed.aiError = "";
+      ed.aiResult = null;
+      if (mode !== "remote" && ed.activeSection === "ai_assistant") {
+        ed.activeSection = "indigo";
+      }
+      prefillFeedbackContext();
       const live = getLiveCatalog();
       ed.draftMgr = S.createDraftManager(live);
       render();
@@ -448,6 +495,246 @@
       );
     }
 
+    function renderAiAssistantPanel() {
+      const statusBox = ed.aiConfigured
+        ? '<div class="ai-status-box is-ready"><strong>AI asistentas paruoštas</strong> · Serverio API raktas prijungtas (<code>POST /api/assistant/draft</code>). Pakeitimai pirmiausia pateikiami peržiūrai ir perkeliami tik į juodraštį.</div>'
+        : '<div class="ai-status-box is-waiting"><strong>AI asistentas laukia Cloudflare Worker AI API rakto nustatymo</strong> (<code>GEMINI_API_KEY</code> arba <code>OPENAI_API_KEY</code> serveryje — žr. <code>SETUP_CLOUDFLARE.md</code>). Rankinis kainoraščio redagavimas, juodraštis („Sena vs. Nauja“), publikavimas ir atstatymas veikia įprastai.</div>';
+
+      const examples = [
+        "Pakelk Indigo PRO skrajučių kainas 5 %",
+        "Atnaujink Skrajutės A5 4+4 1 000 vnt. kainą į 75 EUR",
+        "Rask pozicijas žemiau savikainos prie 50 % partnerio nuolaidos (savikaina 60 %)",
+      ];
+
+      let resultHtml = "";
+      if (ed.aiResult) {
+        const res = ed.aiResult;
+        const changes = res.changes || [];
+        const warnings = res.warnings || [];
+        const audits = res.auditFindings || [];
+
+        resultHtml += '<div class="ai-proposal-box">';
+        resultHtml +=
+          '<div class="ai-proposal-head"><strong>AI pasiūlymas:</strong> ' +
+          escHtml(res.summary) +
+          "</div>";
+
+        if (warnings.length) {
+          resultHtml +=
+            '<div class="ed-section-note">' +
+            warnings.map((w) => escHtml(w)).join("<br>") +
+            "</div>";
+        }
+
+        if (changes.length) {
+          resultHtml +=
+            '<div class="ed-table-wrap"><table class="ed-table"><thead><tr>' +
+            '<th>Pozicija</th><th class="align-right">Sena (€)</th><th class="align-right">Nauja (€)</th><th>Priežastis</th>' +
+            "</tr></thead><tbody>" +
+            changes
+              .map(
+                (c) =>
+                  "<tr><td class=\"ed-row-lbl\">" +
+                  escHtml(c.label) +
+                  '</td><td class="align-right nowrap">' +
+                  E.formatEur(c.oldVal) +
+                  '</td><td class="align-right nowrap"><strong>' +
+                  E.formatEur(c.newVal) +
+                  "</strong></td><td>" +
+                  escHtml(c.reason || "—") +
+                  "</td></tr>"
+              )
+              .join("") +
+            "</tbody></table></div>" +
+            '<div class="ai-apply-row">' +
+            '<button type="button" class="btn-black" data-ed-action="apply-ai-draft">Perkelti į juodraštį („Sena vs. Nauja“) · ' +
+            changes.length +
+            " pozic.</button>" +
+            '<button type="button" class="btn-outline" data-ed-action="clear-ai-result">Atmesti pasiūlymą</button>' +
+            "</div>";
+        } else if (!audits.length) {
+          resultHtml +=
+            '<div class="info-note">Pakeitimų juodraščiui nepasiūlyta. Patikslinkite užklausą (pvz., nurodykite gaminį ir % arba sumą be PVM).</div>';
+        }
+
+        if (audits.length) {
+          resultHtml +=
+            '<div class="ed-subhead">Pozicijos žemiau savikainos (' +
+            res.auditFindingsTotal +
+            (res.auditFindingsTotal > audits.length ? ", rodomos pirmos " + audits.length : "") +
+            ")</div>" +
+            '<div class="ed-table-wrap"><table class="ed-table"><thead><tr>' +
+            '<th>Skyrius</th><th>Pozicija</th><th class="align-right">Bazė</th><th class="align-right">Partneriui</th><th class="align-right">Savikaina</th><th class="align-right">Marža</th>' +
+            "</tr></thead><tbody>" +
+            audits
+              .map(
+                (a) =>
+                  "<tr><td>" +
+                  escHtml(a.section) +
+                  '</td><td class="ed-row-lbl">' +
+                  escHtml(a.label) +
+                  '</td><td class="align-right nowrap">' +
+                  E.formatEur(a.basePrice) +
+                  '</td><td class="align-right nowrap">' +
+                  E.formatEur(a.partnerNet) +
+                  '</td><td class="align-right nowrap">' +
+                  E.formatEur(a.cost) +
+                  '</td><td class="align-right nowrap internal-margin is-danger">' +
+                  E.formatEur(a.marginEur) +
+                  " (" +
+                  String(a.marginPct).replace(".", ",") +
+                  " %)</td></tr>"
+              )
+              .join("") +
+            "</tbody></table></div>";
+        }
+
+        resultHtml += "</div>";
+      }
+
+      return (
+        '<div class="ed-section-note"><strong>Griežta duomenų taisyklė:</strong> AI asistentas negali išgalvoti kainų iš niekur ir negali keisti kodo (<code>index.html</code>, <code>mvp-app.js</code>, <code>mvp-engine.js</code>), 21 % PVM ar formulių. Visi pasiūlymai keliami tik į juodraštį („Sena vs. Nauja“), kur juos patvirtinate arba atšaukiate ranka.</div>' +
+        statusBox +
+        '<form id="edAiForm" class="ai-form" novalidate>' +
+        '<div class="form-field">' +
+        '<label class="ctrl-label" for="edAiPrompt">Trumpa lietuviška komanda kainoraščiui</label>' +
+        '<textarea id="edAiPrompt" class="ed-input ai-textarea" rows="3" maxlength="1000" placeholder="pvz., Pakelk Indigo PRO skrajučių kainas 5 % arba rask pozicijas žemiau savikainos prie 50 % nuolaidos">' +
+        escHtml(ed.aiPrompt) +
+        "</textarea>" +
+        "</div>" +
+        '<div class="ai-chips">' +
+        examples
+          .map(
+            (ex) =>
+              '<button type="button" class="ai-chip" data-ai-example="' +
+              escHtml(ex) +
+              '">' +
+              escHtml(ex) +
+              "</button>"
+          )
+          .join("") +
+        "</div>" +
+        (ed.aiError ? '<div class="cost-alert">' + escHtml(ed.aiError) + "</div>" : "") +
+        '<div class="ai-submit-row">' +
+        '<button type="submit" class="btn-black" id="edBtnAiRun"' +
+        (ed.aiBusy ? " disabled" : "") +
+        ">" +
+        (ed.aiBusy ? "Analizuojama serveryje..." : "Generuoti AI juodraštį") +
+        "</button>" +
+        '<span class="block-hint">API raktas saugomas tik Cloudflare Worker serveryje.</span>' +
+        "</div>" +
+        "</form>" +
+        resultHtml
+      );
+    }
+
+    function renderFeedbackFormBody() {
+      const ctx = getCurrentContext() || {};
+      const winOptions = [
+        "1 · Indigo PRO kainoraštis",
+        "2 · sirma.lt",
+        "3 · chromaprint.lt · Aukso folija",
+        "Kainoraščio redaktorius / Sinchronizavimas",
+        "Visi langai / Bendra sąsaja",
+      ];
+      const typeOptions = [
+        "Nauja funkcija / UI pakeitimas",
+        "Klaidos pranešimas",
+        "Naujas kainynas / gaminys",
+        "Teksto / formulės patikslinimas",
+      ];
+
+      const built = ed.fbDesc.trim()
+        ? S.buildImprovementRequest({
+            windowLabel: ed.fbWindow,
+            productName: ed.fbProduct,
+            requestType: ed.fbType,
+            description: ed.fbDesc,
+            screenshotNote: ed.fbScreenshot,
+            reporter: ed.fbReporter,
+            pageUrl: ctx.pageUrl,
+          })
+        : null;
+
+      const repo = S.getGithubRepo();
+
+      return (
+        '<div class="ed-section-note"><strong>Užkulisinis tobulinimų srautas į Antigravity:</strong> kodo, dizaino, naujų mygtukų ar formulių pakeitimai naršyklėje neatliekami. Užpildykite trumpą formą ir nukopijuokite paruoštą užklausą (arba atidarykite GitHub Issue).</div>' +
+        '<form id="edFeedbackForm" class="fb-form-grid" novalidate>' +
+        '<div class="form-field"><label class="ctrl-label" for="fbWindow">Langas</label>' +
+        '<select id="fbWindow" class="ed-input">' +
+        winOptions
+          .map(
+            (w) =>
+              '<option value="' +
+              escHtml(w) +
+              '"' +
+              (ed.fbWindow === w ? " selected" : "") +
+              ">" +
+              escHtml(w) +
+              "</option>"
+          )
+          .join("") +
+        "</select></div>" +
+        '<div class="form-field"><label class="ctrl-label" for="fbProduct">Gaminys / skiltis</label>' +
+        '<input type="text" id="fbProduct" class="ed-input" placeholder="pvz., Skrajutės, Vizitinės, Apatinė juosta" value="' +
+        escHtml(ed.fbProduct) +
+        '"></div>' +
+        '<div class="form-field"><label class="ctrl-label" for="fbType">Pakeitimo tipas</label>' +
+        '<select id="fbType" class="ed-input">' +
+        typeOptions
+          .map(
+            (t) =>
+              '<option value="' +
+              escHtml(t) +
+              '"' +
+              (ed.fbType === t ? " selected" : "") +
+              ">" +
+              escHtml(t) +
+              "</option>"
+          )
+          .join("") +
+        "</select></div>" +
+        '<div class="form-field"><label class="ctrl-label" for="fbReporter">Kas siūlo (neprivaloma)</label>' +
+        '<input type="text" id="fbReporter" class="ed-input" placeholder="pvz., Tomas · Vadybininkas" value="' +
+        escHtml(ed.fbReporter) +
+        '"></div>' +
+        '<div class="form-field qa-full"><label class="ctrl-label" for="fbDesc">Ką norite patobulinti arba pataisyti? *</label>' +
+        '<textarea id="fbDesc" class="ed-input ai-textarea" rows="3" placeholder="Aprašykite konkrečiai: ką matote dabar ir kaip turėtų veikti">' +
+        escHtml(ed.fbDesc) +
+        "</textarea></div>" +
+        '<div class="form-field qa-full"><label class="ctrl-label" for="fbScreenshot">Ekrano nuotraukos pastaba (neprivaloma)</label>' +
+        '<input type="text" id="fbScreenshot" class="ed-input" placeholder="pvz., Matoma telefone (390 px) prie Vizitinių; pridėsiu screenshotą žinutėje" value="' +
+        escHtml(ed.fbScreenshot) +
+        '"></div>' +
+        (ed.fbError ? '<div class="cost-alert qa-full">' + escHtml(ed.fbError) + "</div>" : "") +
+        '<div class="fb-actions qa-full">' +
+        '<button type="submit" class="btn-black" id="btnCopyFeedback">Kopijuoti užklausą Antigravity</button>' +
+        (repo
+          ? '<button type="button" class="btn-outline" data-ed-action="open-github-issue">Atidaryti GitHub Issue</button>'
+          : "") +
+        "</div>" +
+        "</form>" +
+        (built && built.ok
+          ? '<div class="fb-preview-wrap"><div class="ctrl-label">Paruoštas užklausos tekstas</div><pre class="fb-preview">' +
+            escHtml(built.text) +
+            "</pre></div>"
+          : "")
+      );
+    }
+
+    function renderFeedbackModalView() {
+      sheet.innerHTML =
+        '<div class="modal-head">' +
+        '<div><h2 class="modal-title" id="editorModalTitle">Pasiūlyti tobulinimą</h2>' +
+        '<p class="modal-sub">Saugus kodo ir sąsajos pageidavimų perdavimas komandai bei Antigravity.</p></div>' +
+        '<button type="button" class="btn-outline btn-sm" data-ed-action="close">Uždaryti</button>' +
+        "</div>" +
+        '<div class="modal-body">' +
+        renderFeedbackFormBody() +
+        "</div>";
+    }
+
     function renderEditView() {
       const sync = getSyncState();
       const draft = ed.draftMgr.getDraft();
@@ -470,7 +757,20 @@
       if (ed.activeSection === "indigo") sectionHtml = renderIndigoTable(draft);
       else if (ed.activeSection === "uv3d") sectionHtml = renderUv3dTable(draft);
       else if (ed.activeSection === "sirma") sectionHtml = renderSirmaTable(draft);
-      else sectionHtml = renderQuoteAddForm(draft);
+      else if (ed.activeSection === "quote_add") sectionHtml = renderQuoteAddForm(draft);
+      else if (ed.activeSection === "ai_assistant" && ed.mode === "remote") sectionHtml = renderAiAssistantPanel();
+      else sectionHtml = renderFeedbackFormBody();
+
+      const editorTabs = [
+        { id: "indigo", label: "Indigo PRO (2025-02-26)" },
+        { id: "uv3d", label: "3D UV lakavimas (A3)" },
+        { id: "sirma", label: "sirma.lt kainos" },
+        { id: "quote_add", label: "+ Pridėti „Tik užklausa“ kainą" },
+      ];
+      if (ed.mode === "remote") {
+        editorTabs.push({ id: "ai_assistant", label: "AI asistentas kainoms" });
+      }
+      editorTabs.push({ id: "feedback", label: "Pasiūlyti tobulinimą" });
 
       const diffHtml =
         diffs.length > 0
@@ -531,12 +831,7 @@
         '<button type="button" class="btn-outline btn-sm" data-ed-action="close">Uždaryti</button>' +
         "</div></div>" +
         '<div class="ed-tabs" role="tablist">' +
-        [
-          { id: "indigo", label: "Indigo PRO (2025-02-26)" },
-          { id: "uv3d", label: "3D UV lakavimas (A3)" },
-          { id: "sirma", label: "sirma.lt kainos" },
-          { id: "quote_add", label: "+ Pridėti „Tik užklausa“ kainą" },
-        ]
+        editorTabs
           .map(
             (t) =>
               '<button type="button" class="filter-btn' +
@@ -584,13 +879,54 @@
     function render() {
       if (!ed.isOpen) return;
       if (ed.step === "auth") renderAuthView();
+      else if (ed.step === "feedback") renderFeedbackModalView();
       else renderEditView();
+    }
+
+    async function copyTextSafe(text, toastMsg) {
+      try {
+        await navigator.clipboard.writeText(text);
+        onNotify(toastMsg);
+      } catch (_) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        onNotify(toastMsg);
+      }
+    }
+
+    function readFeedbackFieldsFromDom() {
+      const wEl = document.getElementById("fbWindow");
+      const pEl = document.getElementById("fbProduct");
+      const tEl = document.getElementById("fbType");
+      const rEl = document.getElementById("fbReporter");
+      const dEl = document.getElementById("fbDesc");
+      const sEl = document.getElementById("fbScreenshot");
+      if (wEl) ed.fbWindow = wEl.value;
+      if (pEl) ed.fbProduct = pEl.value;
+      if (tEl) ed.fbType = tEl.value;
+      if (rEl) ed.fbReporter = rEl.value;
+      if (dEl) ed.fbDesc = dEl.value;
+      if (sEl) ed.fbScreenshot = sEl.value;
     }
 
     // Event delegation on modal
     modal.addEventListener("click", async (e) => {
       if (e.target === modal) {
         close();
+        return;
+      }
+
+      const aiExBtn = e.target.closest("[data-ai-example]");
+      if (aiExBtn) {
+        ed.aiPrompt = aiExBtn.dataset.aiExample || "";
+        ed.aiError = "";
+        render();
+        const ta = document.getElementById("edAiPrompt");
+        if (ta) ta.focus();
         return;
       }
 
@@ -627,6 +963,57 @@
         const nameInput = document.getElementById("edNameInput");
         if (nameInput) ed.editorName = nameInput.value.trim();
         startEditorSession("local");
+        return;
+      }
+
+      if (action === "apply-ai-draft" && ed.draftMgr && ed.aiResult && ed.aiResult.changes) {
+        const applyRes = ed.draftMgr.applyAiDraftChanges(ed.aiResult.changes, ed.aiResult.summary);
+        if (!applyRes.ok) {
+          ed.aiError = applyRes.error;
+          render();
+          return;
+        }
+        ed.statusMsg =
+          "AI juodraštis perkeltas į „Sena vs. Nauja“ (" +
+          applyRes.appliedCount +
+          " pozic.). Peržiūrėkite ir spauskite „Publikuoti visai komandai“ arba „Atšaukti pakeitimą“.";
+        ed.aiResult = null;
+        ed.aiError = "";
+        onNotify("AI pakeitimai perkelti į juodraštį");
+        render();
+        return;
+      }
+
+      if (action === "clear-ai-result") {
+        ed.aiResult = null;
+        ed.aiError = "";
+        render();
+        return;
+      }
+
+      if (action === "open-github-issue") {
+        readFeedbackFieldsFromDom();
+        const ctx = getCurrentContext() || {};
+        const built = S.buildImprovementRequest({
+          windowLabel: ed.fbWindow,
+          productName: ed.fbProduct,
+          requestType: ed.fbType,
+          description: ed.fbDesc,
+          screenshotNote: ed.fbScreenshot,
+          reporter: ed.fbReporter,
+          pageUrl: ctx.pageUrl,
+        });
+        if (!built.ok) {
+          ed.fbError = built.error;
+          render();
+          return;
+        }
+        ed.fbError = "";
+        if (built.githubIssueUrl) {
+          window.open(built.githubIssueUrl, "_blank", "noopener,noreferrer");
+          onNotify("Atidaromas paruoštas GitHub Issue");
+        }
+        render();
         return;
       }
 
@@ -708,8 +1095,26 @@
       }
     });
 
+    modal.addEventListener("input", (e) => {
+      const target = e.target;
+      if (target.id === "edAiPrompt") {
+        ed.aiPrompt = target.value;
+      } else if (
+        target.id === "fbProduct" ||
+        target.id === "fbReporter" ||
+        target.id === "fbDesc" ||
+        target.id === "fbScreenshot"
+      ) {
+        readFeedbackFieldsFromDom();
+      }
+    });
+
     modal.addEventListener("change", (e) => {
       const target = e.target;
+      if (target.id === "fbWindow" || target.id === "fbType") {
+        readFeedbackFieldsFromDom();
+        return;
+      }
       if (target.id === "edSirmaProdSel") {
         ed.sirmaProdId = target.value;
         ed.sirmaVariantId = "";
@@ -787,11 +1192,67 @@
         const res = await S.verifyAdminPassword(ed.password, { apiBase: ed.apiUrl });
         ed.busy = false;
         if (res.ok) {
-          startEditorSession("remote");
+          startEditorSession("remote", res);
         } else {
           ed.authError = res.error || "Nepavyko prisijungti.";
           render();
         }
+        return;
+      }
+
+      if (e.target.id === "edAiForm" && ed.draftMgr && ed.mode === "remote") {
+        e.preventDefault();
+        const promptEl = document.getElementById("edAiPrompt");
+        ed.aiPrompt = promptEl ? promptEl.value.trim() : "";
+        ed.aiError = "";
+        if (!ed.aiPrompt) {
+          ed.aiError = "Įveskite trumpą komandą AI asistentui.";
+          render();
+          return;
+        }
+        ed.aiBusy = true;
+        render();
+        const ctx = getCurrentContext() || {};
+        const res = await S.requestAiDraft(ed.aiPrompt, ed.draftMgr.getDraft(), ed.password, {
+          apiBase: ed.apiUrl,
+          partnerDiscountPct: ctx.partnerDiscountPct != null ? ctx.partnerDiscountPct : 50,
+          costPct: ctx.costPct != null ? ctx.costPct : 60,
+        });
+        ed.aiBusy = false;
+        if (!res.ok) {
+          if (res.unconfigured) ed.aiConfigured = false;
+          ed.aiError = res.error || "Nepavyko sugeneruoti AI juodraščio.";
+          ed.aiResult = null;
+        } else {
+          ed.aiConfigured = true;
+          ed.aiError = "";
+          ed.aiResult = res;
+        }
+        render();
+        return;
+      }
+
+      if (e.target.id === "edFeedbackForm") {
+        e.preventDefault();
+        readFeedbackFieldsFromDom();
+        const ctx = getCurrentContext() || {};
+        const built = S.buildImprovementRequest({
+          windowLabel: ed.fbWindow,
+          productName: ed.fbProduct,
+          requestType: ed.fbType,
+          description: ed.fbDesc,
+          screenshotNote: ed.fbScreenshot,
+          reporter: ed.fbReporter,
+          pageUrl: ctx.pageUrl,
+        });
+        if (!built.ok) {
+          ed.fbError = built.error;
+          render();
+          return;
+        }
+        ed.fbError = "";
+        await copyTextSafe(built.text, "Tobulinimo užklausa nukopijuota Antigravity");
+        render();
         return;
       }
 
@@ -821,7 +1282,7 @@
       if (e.key === "Escape" && ed.isOpen) close();
     });
 
-    return { open, close };
+    return { open, openFeedback, close };
   }
 
   root.IndigoEditor = { createCatalogEditor };

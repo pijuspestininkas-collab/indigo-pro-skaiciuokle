@@ -112,6 +112,7 @@
     syncStatusPill: document.getElementById("syncStatusPill"),
     headerSourcePill: document.getElementById("headerSourcePill"),
     headerMeta: document.getElementById("headerMeta"),
+    btnOpenFeedback: document.getElementById("btnOpenFeedback"),
     btnOpenEditor: document.getElementById("btnOpenEditor"),
     mainTabs: document.getElementById("mainTabs"),
     windowContextLabel: document.getElementById("windowContextLabel"),
@@ -1592,6 +1593,22 @@
         foilOverrides: state.foilOverrides,
       }),
       getSyncState: () => state.sync,
+      getCurrentContext: () => {
+        const tabLabels = {
+          indigo: "1 · Indigo PRO kainoraštis",
+          sirma: "2 · sirma.lt",
+          foil: "3 · chromaprint.lt · Aukso folija",
+        };
+        const s = getTabSettings();
+        return {
+          activeTab: state.activeTab,
+          windowLabel: tabLabels[state.activeTab] || "Visi langai / Bendra sąsaja",
+          productName: state.currentView ? state.currentView.productTitle : "",
+          pageUrl: buildShareUrl(),
+          partnerDiscountPct: s.isPartner ? s.discountPct : s.partnerDiscountPct || 50,
+          costPct: s.costMode === "pct" ? s.costPct : 60,
+        };
+      },
       onCatalogPublished: (newCatalog, meta, backupMeta, mode) => {
         applySharedCatalogOverlay(newCatalog);
         state.sync = {
@@ -1613,6 +1630,12 @@
   // ==================== EVENT HANDLERS ====================
 
   function bindEvents() {
+    if (els.btnOpenFeedback) {
+      els.btnOpenFeedback.addEventListener("click", () => {
+        if (editor) editor.openFeedback();
+      });
+    }
+
     els.btnOpenEditor.addEventListener("click", async () => {
       await ensureAllBaseCatalogs().catch(() => {});
       if (editor) editor.open();

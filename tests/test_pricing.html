@@ -52,7 +52,7 @@
 <body>
   <h1>INDIGO PRO MVP 2.0 · Automatiniai testai</h1>
   <p class="sub">
-    3 ryškūs langai (Indigo PRO kainoraštis · sirma.lt · chromaprint.lt), 30 % / 50 % nuolaidos, 21 % PVM, juodraščio Undo, post-publish Restore ir loadCatalog() fallback.
+    3 ryškūs langai (Indigo PRO kainoraštis · sirma.lt · chromaprint.lt), 30 % / 50 % nuolaidos, 21 % PVM, juodraščio Undo, post-publish Restore, AI kainoraščio asistentas ir „Pasiūlyti tobulinimą“.
   </p>
   <div id="summary" class="summary">Vykdomi testai...</div>
   <div id="output"></div>
@@ -514,6 +514,159 @@
             fallbackLoad.catalog === null &&
             fallbackLoad.statusLabel === "Vietinė kopija (neprisijungta prie serverio)",
           fallbackLoad.statusLabel
+        );
+
+        // 6. AI PRICE ASSISTANT (DATA-ONLY DRAFT) & IMPROVEMENT HANDOFF
+        group("6. AI kainoraščio asistentas (juodraštis, validacija, Undo/Restore) ir „Pasiūlyti tobulinimą“");
+
+        const codeBlockCheck = S.validateAiDraftChanges(baseCatalog, [
+          { kind: "code_edit", file: "index.html", newVal: 10 },
+          { kind: "formula_edit", field: "vat", newVal: 0.15 },
+        ]);
+        assert(
+          "AI juodraščio validacija blokuoja kodo, HTML/JS ar formulių pakeitimus",
+          !codeBlockCheck.ok && codeBlockCheck.errors.length === 2,
+          codeBlockCheck.errors[0] || "praleido!"
+        );
+
+        const aiDm = S.createDraftManager(baseCatalog);
+        const negAiRes = aiDm.applyAiDraftChanges(
+          [{ kind: "indigo_flyer", variantId: "A5_4_4", qtyIdx: 4, newVal: -10, label: "Skrajutės A5 4+4" }],
+          "Neigiama kaina"
+        );
+        assert(
+          "AI juodraštis blokuoja neigiamas kainas (-10 €) ir nekeičia esamo juodraščio (lieka 72,00 €)",
+          !negAiRes.ok &&
+            aiDm.computeDiff().length === 0 &&
+            aiDm.getDraft().standartineSpauda.products.flyers.variants[3].prices[4] === 72,
+          negAiRes.error || "praleido!"
+        );
+
+        const mockAiFetch = async (url, init) => {
+          const pass = init && init.headers && init.headers["X-Admin-Password"];
+          if (url.endsWith("/api/assistant/draft")) {
+            if (pass !== "secret-123") {
+              return { ok: false, status: 401, json: async () => ({ ok: false, error: "Neteisingas slaptažodis" }) };
+            }
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({
+                ok: true,
+                configured: true,
+                provider: "gemini",
+                summary: "Pakeltos Skrajutės A5 4+4 kainos +5 %",
+                changes: [
+                  {
+                    kind: "indigo_flyer",
+                    variantId: "A5_4_4",
+                    qtyIdx: 3,
+                    label: "Skrajutės · A5 4+4 · 500 vnt.",
+                    oldVal: 48,
+                    newVal: 50.4,
+                    reason: "+5 %",
+                  },
+                  {
+                    kind: "indigo_flyer",
+                    variantId: "A5_4_4",
+                    qtyIdx: 4,
+                    label: "Skrajutės · A5 4+4 · 1 000 vnt.",
+                    oldVal: 72,
+                    newVal: 75.6,
+                    reason: "+5 %",
+                  },
+                ],
+                warnings: [],
+                auditFindings: [],
+                auditFindingsTotal: 0,
+              }),
+            };
+          }
+          return mockWorkerFetch(url, init);
+        };
+
+        const aiReq = await S.requestAiDraft("Pakelk A5 4+4 kainas 5 %", aiDm.getDraft(), "secret-123", {
+          apiBase: "https://mock.workers.dev",
+          fetchFn: mockAiFetch,
+        });
+        const aiApply = aiReq.ok ? aiDm.applyAiDraftChanges(aiReq.changes, aiReq.summary) : { ok: false };
+        const diffCountAfterAi = aiDm.computeDiff().length;
+        const aiUndo = aiDm.undoLast();
+        const diffCountAfterAiUndo = aiDm.computeDiff().length;
+
+        // Re-apply, publish via Worker PUT, then restore via POST /api/catalog/restore
+        aiDm.applyAiDraftChanges(aiReq.changes, aiReq.summary);
+        const aiPub = await S.saveCatalog(aiDm.getDraft(), "secret-123", "Vadovas", {
+          apiBase: "https://mock.workers.dev",
+          fetchFn: mockAiFetch,
+        });
+        const aiRestore = await S.restoreCatalog("secret-123", "Vadovas", {
+          apiBase: "https://mock.workers.dev",
+          fetchFn: mockAiFetch,
+        });
+        assert(
+          "AI juodraštis (72,00 € -> 75,60 €) pilnai suderinamas su 1-paspaudimo Undo ir post-publish Restore",
+          aiReq.ok &&
+            aiApply.ok &&
+            aiApply.appliedCount === 2 &&
+            diffCountAfterAi === 2 &&
+            aiUndo.undone &&
+            diffCountAfterAiUndo === 0 &&
+            aiPub.ok &&
+            aiRestore.ok &&
+            aiRestore.catalog.standartineSpauda.products.flyers.variants[3].prices[4] === 72,
+          "AI +5 % -> Undo -> Publish -> Restore 72,00 €"
+        );
+
+        const aiPrice7560 = 75.6;
+        const aiP30 = E.evaluatePricing(aiPrice7560, 1000, { isPartner: true, coeff: 1.0, discountPct: 30, costPct: 60 });
+        const aiP50 = E.evaluatePricing(aiPrice7560, 1000, { isPartner: true, coeff: 1.0, discountPct: 50, costPct: 60 });
+        assert(
+          "Po AI pakeitimo (75,60 €) išlieka 21 % PVM ir 30 % / 50 % partnerio nuolaidos",
+          approx(aiP30.netPrice, 52.92, 0.01) &&
+            approx(aiP30.grossPrice, 64.03, 0.01) &&
+            approx(aiP50.netPrice, 37.8, 0.01) &&
+            approx(aiP50.grossPrice, 45.74, 0.01) &&
+            aiP50.isBelowCost === true,
+          "30 %: 52,92 € (64,03 € su PVM) · 50 %: 37,80 €"
+        );
+
+        const uncfgRes = await S.requestAiDraft("Pakelk kainas 5 %", baseCatalog, "secret-123", {
+          apiBase: "https://mock.workers.dev",
+          fetchFn: async () => ({
+            ok: false,
+            status: 503,
+            json: async () => ({
+              ok: false,
+              configured: false,
+              error: "AI asistentas laukia Cloudflare Worker AI API rakto nustatymo.",
+            }),
+          }),
+        });
+        assert(
+          "Nesukonfigūruotas Worker AI raktas grąžina aiškų pranešimą (unconfigured: true), nestabdant rankinio darbo",
+          !uncfgRes.ok && uncfgRes.unconfigured === true && uncfgRes.error.includes("Worker"),
+          "unconfigured: true"
+        );
+
+        const fbEmpty = S.buildImprovementRequest({ description: "   " });
+        const fbValid = S.buildImprovementRequest({
+          windowLabel: "1 · Indigo PRO kainoraštis",
+          productName: "Vizitinės kortelės",
+          requestType: "Nauja funkcija / UI pakeitimas",
+          description: "Pridėti 250 vnt. tiražą vizitinėms kortelėms",
+          screenshotNote: "Matoma 390px telefone",
+          reporter: "Tomas",
+          githubRepo: "pijuspestininkas-collab/indigo-pro-skaiciuokle",
+        });
+        assert(
+          "„Pasiūlyti tobulinimą“ validuoja aprašymą, sugeneruoja Antigravity tekstą ir GitHub Issue nuorodą",
+          !fbEmpty.ok &&
+            fbValid.ok &&
+            fbValid.text.includes("Vizitinės kortelės") &&
+            fbValid.text.includes("Matoma 390px telefone") &&
+            fbValid.githubIssueUrl.startsWith("https://github.com/pijuspestininkas-collab/indigo-pro-skaiciuokle/issues/new?"),
+          "Antigravity tekstas + GitHub Issue URL"
         );
       } catch (err) {
         group("Kritinė vykdymo klaida");
