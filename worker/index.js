@@ -337,6 +337,7 @@ export default {
 
       const newRecord = { catalog, meta: newMeta };
       await env.CATALOG_KV.put(KEY_LIVE, JSON.stringify(newRecord));
+      console.log(JSON.stringify({ event: "catalog_published", version: newMeta.version, updatedBy: newMeta.updatedBy }));
 
       return jsonResponse(
         {
@@ -393,6 +394,7 @@ export default {
         meta: newMeta,
       };
       await env.CATALOG_KV.put(KEY_LIVE, JSON.stringify(restoredRecord));
+      console.log(JSON.stringify({ event: "catalog_restored", version: newMeta.version, updatedBy: newMeta.updatedBy, restoredFrom: restoredFromDate }));
 
       return jsonResponse(
         {

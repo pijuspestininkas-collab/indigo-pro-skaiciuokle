@@ -1,15 +1,20 @@
 name = "indigo-pro-catalog-api"
 main = "index.js"
-compatibility_date = "2025-02-01"
+compatibility_date = "2026-04-01"
 
-# 1. Sukurkite KV namespace:
-#    wrangler kv namespace create CATALOG_KV
-# 2. Įrašykite gautą "id" žemiau (vietoje REPLACE_WITH_KV_NAMESPACE_ID):
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+
+[observability.traces]
+enabled = true
+
 [[kv_namespaces]]
 binding = "CATALOG_KV"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "ffe80a04bf094d188d221e22810b90d1"
 
-# 3. Nustatykite slaptažodį (NESAUGOKITE jo šiame faile):
-#    wrangler secret put ADMIN_PASSWORD
+# Slaptažodis saugomas kaip Cloudflare Worker secret (`ADMIN_PASSWORD`) — niekada šiame faile.
 [vars]
-ALLOWED_ORIGINS = "https://pijuspestininkas-collab.github.io,http://127.0.0.1:8768,http://localhost:8768,http://127.0.0.1:8773,http://localhost:8773"
+ALLOWED_ORIGINS = "https://pijuspestininkas-collab.github.io,http://127.0.0.1:8768,http://localhost:8768,http://127.0.0.1:8773,http://localhost:8773,http://127.0.0.1:8774,http://localhost:8774"

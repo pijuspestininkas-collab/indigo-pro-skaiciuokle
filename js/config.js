@@ -1,3 +1,2 @@
-// Įrašykite savo Cloudflare Worker adresą po `wrangler deploy` (žr. SETUP_CLOUDFLARE.md).
-// Palikus tuščią eilutę, skaičiuoklė saugiai dirba su vietiniais JSON failais.
-window.INDIGO_API_BASE = "";
+// Prijungtas Cloudflare Worker + KV bendro kainoraščio sinchronizavimo adresas.
+window.INDIGO_API_BASE = "https://indigo-pro-catalog-api.indigo-pro.workers.dev";
