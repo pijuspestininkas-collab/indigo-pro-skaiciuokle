@@ -526,7 +526,15 @@ h1, h2, h3, .price-main, .footer-val {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 6px;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+}
+
+.tier-qty {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
 }
 
 .tier-lead-badge {
