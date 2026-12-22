@@ -605,15 +605,20 @@
             ")</span>";
         }
 
+        const isCustomCard = Boolean(t.interpolated || t.extrapolated);
         const badgeTagHtml = t.extrapolated
           ? '<span class="tier-tag is-extrapolated">' + escHtml(t.extrapolationBadge || "Ekstrapoliuota") + "</span>"
           : t.interpolated
           ? '<span class="tier-tag">Interpoliuota</span>'
           : "";
+        const removeCustomHtml = isCustomCard
+          ? '<span role="button" tabindex="0" class="tier-remove-btn" data-remove-custom="1" title="Pašalinti laikiną tiražą" aria-label="Pašalinti laikiną tiražą">×</span>'
+          : "";
 
         return (
           '<button type="button" class="' +
           cardCls +
+          (isCustomCard ? " is-custom-tier" : "") +
           '" data-tier-key="' +
           escHtml(t.key) +
           '" role="radio" aria-checked="' +
@@ -623,7 +628,10 @@
           '<span class="tier-qty">' +
           escHtml(qtyMain) +
           "</span>" +
+          '<span class="tier-card-top-right">' +
           (leadText ? '<span class="tier-lead-badge">' + escHtml(leadText) + "</span>" : "") +
+          removeCustomHtml +
+          "</span>" +
           "</div>" +
           '<div class="tier-card-price">' +
           '<span class="price-main">' +
@@ -1668,9 +1676,29 @@
       if (editor) editor.open();
     });
 
+    function clearCurrentCustomTier() {
+      if (state.activeTab === "indigo") {
+        delete state.indigoCustomTiers[state.indigoProductId];
+        if (String(state.indigoActiveKeys[state.indigoProductId] || "").startsWith("custom_")) {
+          delete state.indigoActiveKeys[state.indigoProductId];
+        }
+      } else if (state.activeTab === "sirma") {
+        delete state.sirmaCustomTiers[state.sirmaProductId];
+        if (String(state.sirmaActiveKeys[state.sirmaProductId] || "").startsWith("custom_")) {
+          delete state.sirmaActiveKeys[state.sirmaProductId];
+        }
+      } else {
+        delete state.foilCustomTiers[state.foilSlug];
+        if (String(state.foilActiveKey || "").startsWith("custom_")) {
+          state.foilActiveKey = "";
+        }
+      }
+    }
+
     els.mainTabs.addEventListener("click", (e) => {
       const btn = e.target.closest(".main-tab[data-tab]");
       if (!btn || btn.dataset.tab === state.activeTab) return;
+      clearCurrentCustomTier();
       state.activeTab = btn.dataset.tab;
       renderAll();
     });
@@ -1697,6 +1725,7 @@
       if (indBtn) {
         const pid = indBtn.dataset.indigoProd;
         if (pid === state.indigoProductId) return;
+        clearCurrentCustomTier();
         state.indigoProductId = pid;
         renderAll();
         return;
@@ -1706,6 +1735,7 @@
       if (sirmaBtn) {
         const pid = sirmaBtn.dataset.sirmaId;
         if (pid === state.sirmaProductId) return;
+        clearCurrentCustomTier();
         state.sirmaProductId = pid;
         renderAll();
         return;
@@ -1717,6 +1747,7 @@
         if (slug === state.foilSlug) return;
         const meta = E.FOIL_PRODUCTS.find((p) => p.slug === slug);
         if (!meta) return;
+        clearCurrentCustomTier();
         state.foilSlug = meta.slug;
         state.foilParams = { ...meta.defaults };
         state.foilActiveKey = String(meta.defaultVolume);
@@ -1884,6 +1915,15 @@
     });
 
     els.tierList.addEventListener("click", (e) => {
+      const rmBtn = e.target.closest("[data-remove-custom]");
+      if (rmBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        clearCurrentCustomTier();
+        renderAll();
+        return;
+      }
+
       const card = e.target.closest(".tier-card[data-tier-key]");
       if (!card) return;
       const key = card.dataset.tierKey;
@@ -1896,6 +1936,15 @@
       } else {
         state.foilActiveKey = key;
         renderFoilTab();
+      }
+    });
+
+    els.tierList.addEventListener("keydown", (e) => {
+      if ((e.key === "Enter" || e.key === " ") && e.target.closest("[data-remove-custom]")) {
+        e.preventDefault();
+        e.stopPropagation();
+        clearCurrentCustomTier();
+        renderAll();
       }
     });
 
@@ -1928,11 +1977,10 @@
         }
         if (res.tier.volume > E.MAX_DEFAULT_QTY) state.showLargeTiers = true;
         if (!res.exact) {
-          const list = state.indigoCustomTiers[pid] || [];
-          if (!list.some((x) => x.volume === res.tier.volume)) {
-            list.push({ volume: res.tier.volume });
-            state.indigoCustomTiers[pid] = list;
-          }
+          // Keep max 1 temporary custom tier per product so one-off quotes never pile up
+          state.indigoCustomTiers[pid] = [{ volume: res.tier.volume }];
+        } else {
+          delete state.indigoCustomTiers[pid];
         }
         state.indigoActiveKeys[pid] = res.tier.key;
         els.customQtyInput.value = "";
@@ -1962,11 +2010,10 @@
         }
         if (!isM2 && res.tier.volume > E.MAX_DEFAULT_QTY) state.showLargeTiers = true;
         if (!res.exact) {
-          const list = state.sirmaCustomTiers[product.id] || [];
-          if (!list.some((x) => Math.abs(x.volume - res.tier.volume) < 1e-6 && x.isM2 === isM2)) {
-            list.push({ volume: res.tier.volume, isM2 });
-            state.sirmaCustomTiers[product.id] = list;
-          }
+          // Keep max 1 temporary custom tier per product so one-off quotes never pile up
+          state.sirmaCustomTiers[product.id] = [{ volume: res.tier.volume, isM2 }];
+        } else {
+          delete state.sirmaCustomTiers[product.id];
         }
         state.sirmaActiveKeys[product.id] = res.tier.key;
         els.customQtyInput.value = "";
@@ -1991,11 +2038,10 @@
       }
       if (res.tier.volume > E.MAX_DEFAULT_QTY) state.showLargeTiers = true;
       if (!res.exact) {
-        const list = state.foilCustomTiers[meta.slug] || [];
-        if (!list.some((x) => x.volume === res.tier.volume)) {
-          list.push({ volume: res.tier.volume });
-          state.foilCustomTiers[meta.slug] = list;
-        }
+        // Keep max 1 temporary custom tier per product so one-off quotes never pile up
+        state.foilCustomTiers[meta.slug] = [{ volume: res.tier.volume }];
+      } else {
+        delete state.foilCustomTiers[meta.slug];
       }
       state.foilActiveKey = res.tier.key;
       els.customQtyInput.value = "";
