@@ -397,6 +397,143 @@
           !leakedInternal && offerText.includes("Kaina be PVM:") && offerText.includes("Kaina su PVM:"),
           leakedInternal ? "LEAKED!" : "clean"
         );
+
+        // 6. 15 LITHUANIAN PRINT SHOPS, isSelf SEPARATION & indigoprint.lt vs indigopro.lt
+        addGroup("6. 15 Lietuvos spaustuvių duomenų bazė, isSelf atskyrimas ir rinkos statistika");
+        const shopsData = await loadJson("spaustuves-lt.json");
+        const shops = shopsData.shops || [];
+
+        const requiredDomains = [
+          "sirma.lt",
+          "indigopro.lt",
+          "greenprints.lt",
+          "skaitmena.lt",
+          "mangoprint.lt",
+          "tuka.lt",
+          "indigoprint.lt",
+          "spaudospaslaugos.lt",
+          "zuzus.lt",
+          "mreklama.lt",
+          "e-spaustuve.lt",
+          "baltoprint.com",
+          "kopa.lt",
+          "petroofsetas.lt",
+          "druka.lt",
+        ];
+        const loadedDomains = shops.map((s) => s.domain);
+        const allDomainsPresent = requiredDomains.every((d) => loadedDomains.includes(d));
+        assert(
+          "Užkrauta 15 Lietuvos spaustuvių (visi 11 privalomų + 4 ofsetinės/regioninės)",
+          shops.length >= 15 && allDomainsPresent,
+          "count=" + shops.length
+        );
+
+        const schemaValid = shops.every(
+          (s) =>
+            typeof s.id === "string" &&
+            typeof s.name === "string" &&
+            typeof s.domain === "string" &&
+            typeof s.segment === "string" &&
+            typeof s.isSelf === "boolean" &&
+            (s.pricingMode === "exact" || s.pricingMode === "quote_only") &&
+            typeof s.lastChecked === "string"
+        );
+        assert(
+          "Visos spaustuvės turi privalomus schemos laukus (id, name, domain, segment, isSelf, pricingMode, lastChecked)",
+          schemaValid,
+          schemaValid ? "schema OK" : "invalid schema"
+        );
+
+        const selfEntry = shops.find((s) => s.domain === "indigopro.lt");
+        const rivalIndigo = shops.find((s) => s.domain === "indigoprint.lt");
+        assert(
+          "indigopro.lt (isSelf: true) aiškiai atskirta nuo indigoprint.lt (isSelf: false)",
+          Boolean(selfEntry && rivalIndigo) &&
+            selfEntry.isSelf === true &&
+            rivalIndigo.isSelf === false &&
+            selfEntry.id !== rivalIndigo.id,
+          "self=" + (selfEntry && selfEntry.id) + ", rival=" + (rivalIndigo && rivalIndigo.id)
+        );
+
+        // Prove isSelf does NOT distort K_min / K_vid / K_med / K_max
+        const bmNormal = E.computeMarketBenchmark(shopsData, "cards", { qty: 500, sides: "4+4", tech: "digital" }, 35);
+        const mutatedShops = JSON.parse(JSON.stringify(shopsData));
+        const mutatedSelf = mutatedShops.shops.find((s) => s.isSelf);
+        mutatedSelf.rates.cards500_2 = 99999;
+        mutatedSelf.rates.cards100_2 = 99999;
+        const bmMutated = E.computeMarketBenchmark(mutatedShops, "cards", { qty: 500, sides: "4+4", tech: "digital" }, 35);
+        assert(
+          "indigopro.lt (isSelf: true) neiškreipia K_min / K_vid / K_med / K_max statistikos",
+          bmNormal.externalCount === 14 &&
+            bmNormal.min === bmMutated.min &&
+            bmNormal.avg === bmMutated.avg &&
+            bmNormal.median === bmMutated.median &&
+            bmNormal.max === bmMutated.max &&
+            bmNormal.min <= bmNormal.median &&
+            bmNormal.median <= bmNormal.max,
+          "ext=" + bmNormal.externalCount + ", min=" + bmNormal.min + ", avg=" + bmNormal.avg + ", med=" + bmNormal.median + ", max=" + bmNormal.max
+        );
+
+        // 7. 18+ UNIFIED PRODUCT CATALOG, CONFIDENCE BADGES & 7 FOIL LAYER MAPPINGS
+        addGroup("7. 18+ gaminių katalogas, patikimumo žymos ir 7 folijos sluoksnių jungtys");
+        const required18 = [
+          "cards", "flyers", "folded_flyers", "letterheads", "posters",
+          "invitations", "postcards", "uv3d_service", "calendars", "catalogs",
+          "booklets", "notepads", "stickers", "canvas", "banners",
+          "flags", "vinyl_stickers", "plotter_cutting",
+        ];
+        const catalogIds = E.CATALOG_PRODUCTS.map((p) => p.id);
+        const hasAll18 = required18.every((id) => catalogIds.includes(id));
+        assert(
+          "Kataloge yra visi 18 bazinių gaminių (+ Aplankai = " + E.CATALOG_PRODUCTS.length + ")",
+          hasAll18 && E.CATALOG_PRODUCTS.length >= 18,
+          "total=" + E.CATALOG_PRODUCTS.length
+        );
+
+        let allCatalogTiersOk = true;
+        for (const prod of E.CATALOG_PRODUCTS) {
+          const t = E.computeMarketTiers(shopsData, prod, {
+            tech: prod.defaultTech,
+            areaM2: 1.5,
+            useArea: prod.unitMode === "m2",
+            pages: prod.defaultPages || 16,
+          });
+          if (!t.length || t.some((r) => !(r.basePrice > 0) || r.confidence.label !== "Rinkos orientyras")) {
+            allCatalogTiersOk = false;
+            break;
+          }
+        }
+        assert(
+          "Visi " + E.CATALOG_PRODUCTS.length + " gaminių generuoja kainų tiražus ir patikimumo žymas",
+          allCatalogTiersOk,
+          allCatalogTiersOk ? "all valid" : "broken product"
+        );
+
+        const mappedFoilSlugs = E.CATALOG_PRODUCTS.filter((p) => p.foilSlug).map((p) => p.foilSlug);
+        const all7FoilMapped = E.FOIL_PRODUCTS.every((fp) => mappedFoilSlugs.includes(fp.slug));
+        assert(
+          "Visi 7 aukso folijos JSON failai prijungti kaip apdailos sluoksniai prie produktų",
+          all7FoilMapped && mappedFoilSlugs.length === 7,
+          "mapped=" + mappedFoilSlugs.length + "/7"
+        );
+
+        const bannerProd = E.CATALOG_PRODUCTS.find((p) => p.id === "banners");
+        const calendarProd = E.CATALOG_PRODUCTS.find((p) => p.id === "calendars");
+        assert(
+          "Tentai turi 1,6 m (160 cm) ribos žymą, o Kalendoriai apima 2027 m. kolekciją",
+          bannerProd.maxSeamlessWidthCm === 160 &&
+            calendarProd.name.includes("2027") &&
+            calendarProd.variants.every((v) => v.id.includes("2027")),
+          "bannerMax=" + bannerProd.maxSeamlessWidthCm + "cm, cal=" + calendarProd.name
+        );
+
+        assert(
+          "Visi 3 patikimumo lygiai tiksliai apibrėžti (Tikslus kainynas / Folijos bazė (Chroma) / Rinkos orientyras)",
+          E.CONFIDENCE.EXACT.label === "Tikslus kainynas" &&
+            E.CONFIDENCE.FOIL.label === "Folijos bazė (Chroma)" &&
+            E.CONFIDENCE.MARKET.label === "Rinkos orientyras",
+          [E.CONFIDENCE.EXACT.label, E.CONFIDENCE.FOIL.label, E.CONFIDENCE.MARKET.label].join(" | ")
+        );
       } catch (err) {
         assert("Netikėta vykdymo klaida", false, err.message);
       }

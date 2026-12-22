@@ -19,23 +19,30 @@
             INDIGO PRO<span class="brand-sep">·</span><span class="brand-sub">Vidinė kainų skaičiuoklė</span>
           </h1>
         </div>
-        <div class="header-meta" id="headerMeta">Kraunami duomenys...</div>
+        <div class="header-right">
+          <span class="confidence-pill" id="headerConfidence">Tikslus kainynas</span>
+          <span class="header-meta" id="headerMeta">Kraunami duomenys...</span>
+        </div>
       </div>
 
-      <nav class="section-tabs" role="tablist" aria-label="Kainynų skyriai">
-        <button type="button" class="section-tab is-active" data-section="foil" role="tab" aria-selected="true">
-          Spauda su aukso folija
-        </button>
-        <button type="button" class="section-tab" data-section="standard" role="tab" aria-selected="false">
-          Standartinė spauda
-        </button>
-        <button type="button" class="section-tab" data-section="uv3d" role="tab" aria-selected="false">
-          3D UV lakavimas (A3)
-        </button>
-      </nav>
+      <div class="catalog-toolbar">
+        <div class="cat-filters" id="catFilters" role="tablist" aria-label="Gaminių kategorijos">
+          <button type="button" class="cat-btn is-active" data-cat="all" role="tab" aria-selected="true">Visi (19)</button>
+          <button type="button" class="cat-btn" data-cat="print" role="tab" aria-selected="false">Spauda (vnt.)</button>
+          <button type="button" class="cat-btn" data-cat="outdoor" role="tab" aria-selected="false">Lauko reklama (m²)</button>
+          <button type="button" class="cat-btn" data-cat="foil_ready" role="tab" aria-selected="false">Su aukso folija (7)</button>
+        </div>
+        <input
+          type="search"
+          id="productSearchInput"
+          class="catalog-search"
+          placeholder="Paieška: vizitinės, 2027, tentai, 3D UV..."
+          aria-label="Greita gaminio paieška"
+        >
+      </div>
     </div>
 
-    <div class="product-strip-wrap" id="productStripWrap">
+    <div class="product-strip-wrap">
       <div class="product-strip" id="productStrip" role="radiogroup" aria-label="Gaminiai">
         <!-- Populated dynamically -->
       </div>
@@ -44,13 +51,14 @@
 
   <main class="app-shell">
     <div class="workspace-grid">
-      <!-- LEFT COLUMN: CONFIGURATOR -->
+      <!-- LEFT COLUMN: UNIFIED PRODUCT CONFIGURATOR + LAYERS -->
       <section class="config-panel" id="configPanel" aria-label="Gaminio konfigūratorius">
         <!-- Populated dynamically -->
       </section>
 
-      <!-- RIGHT COLUMN: ALL TIERS & INTERNAL CONTROLS -->
-      <section class="prices-panel" aria-label="Tiražai ir kainos">
+      <!-- RIGHT COLUMN: CONTROLS, G/B/B, MARKET BENCHMARK, ALL TIERS -->
+      <section class="prices-panel" aria-label="Tiražai, rinka ir kainos">
+        <!-- Internal Pricing Controls -->
         <div class="internal-bar" id="internalBar">
           <div class="internal-row">
             <div class="ctrl-group">
@@ -83,12 +91,60 @@
                   <button type="button" class="seg-btn is-active" data-cost-mode="pct">%</button>
                   <button type="button" class="seg-btn" data-cost-mode="manual">€</button>
                 </div>
-                <input type="number" id="costInput" class="mini-input" min="0" max="50000" step="1" value="100">
+                <input type="number" id="costInput" class="mini-input" min="0" max="50000" step="1" value="55">
               </div>
             </div>
           </div>
         </div>
 
+        <!-- Good / Better / Best Comparison Strip -->
+        <div class="gbb-box is-hidden" id="gbbBox" aria-label="Standarto, 3D UV ir Aukso folijos palyginimas">
+          <div class="gbb-head">
+            <span class="gbb-title">Good / Better / Best palyginimas</span>
+            <span class="gbb-sub" id="gbbSub">—</span>
+          </div>
+          <div class="gbb-grid" id="gbbGrid">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Market Benchmark Bar (14 External Competitors, excluding indigopro.lt isSelf:true) -->
+        <div class="market-box" id="marketBox" aria-label="Lietuvos rinkos palyginimas">
+          <div class="market-bar">
+            <div class="market-stats" id="marketStats">
+              <!-- K_min / K_vid / K_med / K_max -->
+            </div>
+            <div class="market-right">
+              <span class="market-pos" id="marketPos">—</span>
+              <button type="button" class="mini-btn" id="btnToggleShops" aria-expanded="false">
+                15 spaustuvių
+              </button>
+            </div>
+          </div>
+          <div class="market-shops-wrap is-hidden" id="marketShopsWrap">
+            <div class="market-shops-note">
+              Statistika (K_min / K_vid / K_med / K_max) skaičiuojama iš 14 konkurentų. <strong>indigopro.lt</strong> pažymėta kaip <code>isSelf: true</code> ir statistikos neiškreipia; <strong>indigoprint.lt</strong> yra atskira konkuruojanti įmonė.
+            </div>
+            <div class="shops-table-scroll">
+              <table class="shops-table">
+                <thead>
+                  <tr>
+                    <th>Spaustuvė</th>
+                    <th>Segmentas</th>
+                    <th>Kainodara</th>
+                    <th>Tikrinta</th>
+                    <th class="align-right">Orientyras (be PVM)</th>
+                  </tr>
+                </thead>
+                <tbody id="marketShopsBody">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Custom Interpolated Quantity Bar -->
         <form class="custom-qty-bar" id="customQtyForm" novalidate>
           <input
             type="number"
@@ -96,19 +152,20 @@
             class="custom-qty-input"
             min="1"
             step="1"
-            placeholder="Nuosavas tiražas (pvz., 750)"
+            placeholder="Nuosavas tiražas (pvz., 750 arba 15)"
             aria-label="Nuosavas tiražas"
           >
           <button type="submit" class="btn-black">Pridėti</button>
           <div id="customQtyErr" class="custom-qty-err is-hidden"></div>
         </form>
 
+        <!-- All Tiers List -->
         <div>
           <div class="tier-list-head" id="tierListHead">
             <div>Tiražas</div>
             <div class="align-right">Galutinė kaina</div>
             <div class="align-right">Vieneto kaina</div>
-            <div class="align-right" id="internalColHead">Bazinė / Marža</div>
+            <div class="align-right" id="internalColHead">Šaltinis / Terminas / Marža</div>
           </div>
           <div class="tier-list" id="tierList" role="radiogroup" aria-label="Tiražų kainos">
             <!-- Populated dynamically -->

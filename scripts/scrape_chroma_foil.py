@@ -432,6 +432,7 @@ def export_local_bundle(products: dict[str, Any]) -> Path:
     slugs = [spec["slug"] for spec in products.values()] + [
         "standartine-spauda",
         "3d-uv-lakavimas",
+        "spaustuves-lt",
     ]
     for slug in slugs:
         json_path = OUT_DIR / f"{slug}.json"

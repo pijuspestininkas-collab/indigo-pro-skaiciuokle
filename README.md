@@ -1,28 +1,22 @@
 # Indigo PRO MVP 2.0 — Vidinė Kainų Skaičiuoklė
 
-Vidinė UAB „Indigo projektai“ (**Indigo PRO**) vadybininkų kainų skaičiuoklė su „ChromaPrint“ stiliaus 2 sekundžių ergonomika, jungianti 3 tikslius kainynus (EUR be PVM + 21 % LT PVM):
-
-1. **Spauda su aukso folija** — 7 dinamiškai per `fetch()` kraunami JSON kainynai (`data/*.json`), surinkti iš `chromaprint.lt` neto kainų be PVM ir be pristatymo.
-2. **Standartinė spauda** — tikslūs tarifai iš `kainynas 2025 02 26.xlsx` (`data/standartine-spauda.json`): skrajutės/lankstinukai (130 g), vizitinės kortelės (350 g silk + priedai), firminiai blankai (A4, 90 g).
-3. **3D UV lakavimas (A3)** — tikslūs tarifai iš `3D UV lakavimo kainos-IND-0.xls` (`data/3d-uv-lakavimas.json`): 22 / 36 / 61 / 80 / 100 mic (5–1 000 lapų).
+Vidinė UAB „Indigo projektai“ (**Indigo PRO**) vadybininkų kainų skaičiuoklė su vieninga produkto architektūra, apdailos sluoksniais (`Standartinė spauda` / `+ 3D UV lakas` / `+ Aukso folija`), 15 Lietuvos spaustuvių palyginimu ir „ChromaPrint“ stiliaus 2 sekundžių ergonomika.
 
 ## Viešos nuorodos (GitHub Pages)
 
 - **Vidinė skaičiuoklė (MVP 2.0):** https://pijuspestininkas-collab.github.io/indigo-pro-skaiciuokle/
 - **Automatiniai kontroliniai testai:** https://pijuspestininkas-collab.github.io/indigo-pro-skaiciuokle/tests/test_pricing.html
 
-## Pagrindinės funkcijos
+## Duomenų šaltiniai ir patikimumo žymos
 
-- **Visų tiražų kainos vienu metu:** aktyvi kortelė apvesta `2px solid #111111`, rodoma suma be PVM, su 21 % PVM, vieneto kaina ir vidinė informacija (bazinė neto kaina / gamybos terminas / marža).
-- **Nuosavas tiražas:** tarpinių kiekių skaičiavimas tiesine interpoliacija su žyma „Interpoliuota“.
-- **Vidinė kainodaros kontrolė (`localStorage` atskirai kiekvienam skyriui):** koeficientas, greiti nuolaidos mygtukai (`0–50 %` + rankinis), orientacinė (`%`) arba rankinė (`€`) savikaina ir įspėjimas nukritus žemiau savikainos.
-- **Švarus pasiūlymas klientui ir nuoroda kolegai:** priklijuota apatinė juosta leidžia vienu paspaudimu nukopijuoti lietuvišką pasiūlymą be vidinių savikainų/maržų arba nuorodą su dabartine konfigūracija URL parametruose.
+Kiekviena rodoma kaina (EUR be PVM + 21 % LT PVM) pažymėta vienu iš 3 patikimumo lygių:
+1. **`Tikslus kainynas`** — `data/standartine-spauda.json` (`kainynas 2025 02 26.xlsx`: skrajutės/lankstinukai 130 g, vizitinės 350 g silk su 3D UV 44 mic ir priedais, firminiai blankai A4 90 g) ir `data/3d-uv-lakavimas.json` (`3D UV lakavimo kainos-IND-0.xls`: A3 22–100 mic, 5–1 000 lapų).
+2. **`Folijos bazė (Chroma)`** — 7 dinamiškai per `fetch()` užkraunami JSON failai (`data/*-aukso-folija.json`) su vienpuse aukso folija `1+0`, `Soft Skin` laminavimu ir `3D UV` apribojimų apsauga.
+3. **`Rinkos orientyras`** — 15 Lietuvos spaustuvių duomenų bazė (`data/spaustuves-lt.json`): `indigopro.lt` pažymėta kaip `isSelf: true` ir neįtraukiama į `K_min / K_vid / K_med / K_max` statistiką; `indigoprint.lt` išskirta kaip atskiras rinkos konkurentas.
 
-## Duomenų atnaujinimas
+## Pagrindinės galimybės
 
-- Folijavimo kainų surinkimas ir eksportas:
-  ```powershell
-  py scripts/scrape_chroma_foil.py --product prod_13b
-  py scripts/scrape_chroma_foil.py --all --export-only
-  ```
-- Standartinės spaudos ir 3D UV kainynai saugomi tiesiogiai failuose `data/standartine-spauda.json` ir `data/3d-uv-lakavimas.json`.
+- **19 gaminių katalogas (18 bazinių + Aplankai):** skaitmeninė spauda nuo 1 vnt., ofsetinė, plačiaformatė, šilkografija, lauko reklama (`Tentai iki 1,6 m`, vėliavos, drobė, lipdukai, plėvelių pjaustymas), 2027 m. kalendoriai, katalogai, bukletai, užrašų lapeliai.
+- **Vieningi apdailos sluoksniai + Good / Better / Best:** greitas palyginimas ir perjungimas tarp *Standarto*, *+ 3D UV* ir *+ Aukso folijos* neišeinant iš gaminio.
+- **Vadybininko signalai:** tiražo lūžio taškai (pvz., `5 000 vnt. ofsetu pigiau (200 €)` nei `4 000 vnt.`), pozicija prieš `K_min / K_vid / K_med / K_max`, interpoliacija, koeficientas/nuolaida/savikaina (`localStorage`) ir raudonas įspėjimas nukritus žemiau savikainos.
+- **Švarus pasiūlymas klientui ir nuoroda kolegai:** priklijuota apatinė juosta su „Kopijuoti pasiūlymą“ (be vidinių savikainų, maržų ar Chroma nuorodų) ir „Kopijuoti nuorodą“.
