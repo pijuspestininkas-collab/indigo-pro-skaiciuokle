@@ -430,9 +430,7 @@ def export_local_bundle(products: dict[str, Any]) -> Path:
     """Build optional file:// fallback bundle from exported JSON files."""
     bundle: dict[str, Any] = {}
     slugs = [spec["slug"] for spec in products.values()] + [
-        "standartine-spauda",
-        "3d-uv-lakavimas",
-        "spaustuves-lt",
+        "sirma-kainos",
     ]
     for slug in slugs:
         json_path = OUT_DIR / f"{slug}.json"

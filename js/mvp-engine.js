@@ -3,55 +3,26 @@
 
   const VAT_RATE = 0.21;
 
-  const CONFIDENCE = {
-    EXACT: { id: "exact", label: "Tikslus kainynas" },
-    FOIL: { id: "foil", label: "Folijos bazė (Chroma)" },
-    MARKET: { id: "market", label: "Rinkos orientyras" },
-  };
+  const TABS = [
+    {
+      id: "foil",
+      label: "Spauda su aukso folija (ChromaPrint)",
+      shortLabel: "Aukso folija (ChromaPrint)",
+    },
+    {
+      id: "sirma",
+      label: "Indigo PRO spauda (sirma.lt kainos)",
+      shortLabel: "Indigo PRO (sirma.lt)",
+    },
+  ];
 
-  const SOURCES = {
-    STANDARD_XLSX: "kainynas 2025 02 26.xlsx",
-    UV3D_XLS: "3D UV lakavimo kainos-IND-0.xls",
-    CHROMA_PREFIX: "chromaprint.lt",
-    INTERNAL_BENCHMARK: "Vidinis orientyras",
-  };
-
-  const TECHNOLOGIES = {
-    digital: { id: "digital", label: "Skaitmeninė (nuo 1 vnt.)", factor: 1.0, leadTime: "1–2 d. d." },
-    offset: { id: "offset", label: "Ofsetinė (dideli tiražai)", factor: 0.86, leadTime: "3–4 d. d." },
-    wide_format: { id: "wide_format", label: "Plačiaformatė (m²)", factor: 1.0, leadTime: "2–3 d. d." },
-    silkscreen: { id: "silkscreen", label: "Šilkografija", factor: 1.32, leadTime: "4–5 d. d." },
-  };
-
-  // Internal baseline reference rates ONLY for catalog products lacking an exact spreadsheet/Chroma file.
-  // NEVER presented as verified competitor quotes!
-  const INTERNAL_CATALOG_BASELINES = {
-    minOrder: 10.0,
-    cards100_1: 11.5,
-    cards100_2: 16.5,
-    cards500_2: 35.0,
-    flyers100_1: 15.0,
-    flyers1000_2: 74.0,
-    posterA3: 2.0,
-    stickerPaper100: 10.5,
-    brochureA5_unit50: 1.65,
-    calendar2027_3part: 3.75,
-    letterhead100: 16.5,
-    notepad50_100: 65.0,
-    folder100: 170.0,
-    bannerM2: 13.5,
-    vinylM2: 16.5,
-    canvasM2: 32.5,
-    flagM2: 21.5,
-    plotterM2: 18.5,
-  };
-
+  // Tab 1: 7 verified ChromaPrint gold-foil JSON products
   const FOIL_PRODUCTS = [
     {
       slug: "lankstinukai-aukso-folija",
       id: "prod_13b",
       title: "Lankstinukai / Kuponai / Sertifikatai",
-      shortTitle: "Skrajutės / Kuponai",
+      shortTitle: "Lankstinukai / Kuponai",
       unitLabel: "vnt.",
       paramOrder: ["paperFormat", "paperWeight", "color", "foil", "varnish"],
       defaults: {
@@ -154,8 +125,8 @@
     {
       slug: "plano-plakatai-aukso-folija",
       id: "prod_55lux",
-      title: "Plakatai (SRA3 / A2+ / B2+)",
-      shortTitle: "Plakatai (SRA3 / A2+ / B2+)",
+      title: "Plakatai SRA3 / A2+ / B2+",
+      shortTitle: "Plakatai SRA3 / A2+ / B2+",
       unitLabel: "vnt.",
       paramOrder: ["planoFormat", "paperWeight", "color", "foil", "varnish"],
       defaults: {
@@ -167,447 +138,6 @@
       },
       defaultVolume: 250,
       note: "Didelio formato plano lakštai ir plakatai (SRA3, A2+, B2+) su selektyvia aukso folija 1+0.",
-    },
-  ];
-
-  // Unified 19-product Indigo PRO catalog (18 core products + Aplankai for prod_75lux)
-  const CATALOG_PRODUCTS = [
-    {
-      id: "flyers",
-      name: "Skrajutės",
-      category: "print",
-      unitMode: "vnt",
-      allowedUnits: ["vnt", "lapai"],
-      defaultUnit: "vnt",
-      unitLabel: "vnt.",
-      layers: ["standard", "uv3d", "foil"],
-      foilSlug: "lankstinukai-aukso-folija",
-      exactKey: "flyers",
-      technologies: ["digital", "offset"],
-      defaultTech: "digital",
-      defaultVolume: 1000,
-      presets: [100, 200, 300, 500, 1000, 2000, 3000, 4000, 5000, 10000],
-      sheetYieldPerA3: { A6: 8, A5: 4, A4: 2, A3: 1 },
-      keywords: "skrajutes kuponai sertifikatai a6 a5 a4 a3 130g ofsetas folija",
-    },
-    {
-      id: "cards",
-      name: "Vizitinės kortelės",
-      category: "print",
-      unitMode: "vnt",
-      allowedUnits: ["vnt"],
-      defaultUnit: "vnt",
-      unitLabel: "vnt.",
-      layers: ["standard", "uv3d", "foil"],
-      foilSlug: "vizitines-aukso-folija",
-      exactKey: "business_cards",
-      technologies: ["digital", "offset", "silkscreen"],
-      defaultTech: "digital",
-      defaultVolume: 500,
-      presets: [100, 200, 300, 500, 1000],
-      keywords: "vizitines korteles 90x50 350g silk soft touch 3d uv 24 val folija",
-    },
-    {
-      id: "folded_flyers",
-      name: "Lankstinukai",
-      category: "print",
-      unitMode: "vnt",
-      allowedUnits: ["vnt", "lapai"],
-      defaultUnit: "vnt",
-      unitLabel: "vnt.",
-      layers: ["standard", "uv3d", "foil"],
-      foilSlug: "sulankstomi-lankstinukai-aukso-folija",
-      exactKey: "folded_flyers",
-      technologies: ["digital", "offset"],
-      defaultTech: "digital",
-      defaultVolume: 1000,
-      presets: [100, 200, 300, 500, 1000, 2000, 3000, 4000, 5000, 10000],
-      sheetYieldPerA3: { A4_4_4_folded: 2, A5_to_A6: 4, A3_to_A4: 1 },
-      variants: [
-        { id: "A4_4_4_folded", name: "A4 → 1–2 lenk.", dims: "210 × 297 mm", svg: "A4", exact: true, factor: 1.0 },
-        { id: "A5_to_A6", name: "A5 → A6 (1 lenk.)", dims: "148 × 210 mm", svg: "A5", exact: false, factor: 0.78 },
-        { id: "A3_to_A4", name: "A3 → A4 (1 lenk.)", dims: "297 × 420 mm", svg: "A3", exact: false, factor: 1.55 },
-      ],
-      keywords: "lankstinukai sulankstomi lenkimai bigavimas dl a4 a3 z c v folija",
-    },
-    {
-      id: "letterheads",
-      name: "Firminiai blankai",
-      category: "print",
-      unitMode: "vnt",
-      allowedUnits: ["vnt", "lapai"],
-      defaultUnit: "vnt",
-      unitLabel: "vnt.",
-      layers: ["standard"],
-      exactKey: "letterheads",
-      technologies: ["digital", "offset"],
-      defaultTech: "digital",
-      defaultVolume: 1000,
-      presets: [100, 200, 300, 500, 1000, 2000, 3000, 4000, 5000, 10000],
-      sheetYieldPerA3: { A4_90: 2, A4_120: 2, A5_90: 4 },
-      variants: [
-        { id: "A4_90", name: "A4 (90 g ofset.)", dims: "210 × 297 mm", svg: "A4", exact: true, factor: 1.0 },
-        { id: "A4_120", name: "A4 (120 g prem.)", dims: "210 × 297 mm", svg: "A4", exact: false, factor: 1.18 },
-        { id: "A5_90", name: "A5 (90 g ofset.)", dims: "148 × 210 mm", svg: "A5", exact: false, factor: 0.68 },
-      ],
-      keywords: "firminiai blankai a4 90g ofsetinis popierius",
-    },
-    {
-      id: "posters",
-      name: "Plakatai",
-      category: "print",
-      unitMode: "hybrid",
-      allowedUnits: ["vnt", "m2"],
-      defaultUnit: "vnt",
-      unitLabel: "vnt.",
-      layers: ["standard", "foil"],
-      foilSlug: "plano-plakatai-aukso-folija",
-      exactKey: "posters_a3",
-      technologies: ["digital", "wide_format", "offset"],
-      defaultTech: "digital",
-      defaultVolume: 100,
-      presets: [1, 5, 10, 25, 50, 100, 200, 300, 500, 1000, 2000, 3000, 4000, 5000, 10000],
-      m2Presets: [1, 2, 5, 10, 20, 50],
-      defaultWidthCm: 70,
-      defaultHeightCm: 100,
-      areaPresets: [
-        { label: "70 × 100 cm", w: 70, h: 100 },
-        { label: "100 × 140 cm", w: 100, h: 140 },
-        { label: "120 × 180 cm", w: 120, h: 180 },
-      ],
-      variants: [
-        { id: "A3", name: "A3", dims: "297 × 420 mm", svg: "A3", exact: true, factor: 1.0, useArea: false },
-        { id: "A2", name: "A2", dims: "420 × 594 mm", svg: "A3", exact: false, factor: 2.6, useArea: false },
-        { id: "A1", name: "A1", dims: "594 × 841 mm", svg: "A3", exact: false, factor: 4.8, useArea: false },
-        { id: "A0", name: "A0", dims: "841 × 1189 mm", svg: "A3", exact: false, factor: 8.2, useArea: false },
-        { id: "custom_m2", name: "Nestand. (m²)", dims: "Plotis × aukštis", svg: "A3", exact: false, factor: 1.0, useArea: true },
-      ],
-      keywords: "plakatai a3 a2 a1 a0 sra3 a2+ b2+ placiaformate folija",
-    },
-    {
-      id: "invitations",
-      name: "Kvietimai",
-      category: "print",
-      unitMode: "vnt",
-      allowedUnits: ["vnt"],
-      defaultUnit: "vnt",
-      unitLabel: "vnt.",
-      layers: ["standard", "uv3d", "foil"],
-      foilSlug: "kvietimai-sulankstomi-aukso-folija",
-      technologies: ["digital", "silkscreen", "offset"],
-      defaultTech: "digital",
-      defaultVolume: 100,
-      presets: [1, 10, 25, 50, 100, 250, 500, 1000],
-      variants: [
-        { id: "std_A6", name: "Vienos dalies A6/DL", dims: "105 × 148 mm", svg: "A6", factor: 1.0 },
-        { id: "folded_A5", name: "Sulenktas A5→A6", dims: "148 × 210 mm", svg: "A5", factor: 1.42 },
-        { id: "square_150", name: "Kvadratinis 150×150", dims: "150 × 150 mm", svg: "format-150-150", factor: 1.55 },
-      ],
-      keywords: "kvietimai sventiniai verslo sulankstomi 3d uv folija",
-    },
-    {
-      id: "postcards",
-      name: "Atvirukai",
-      category: "print",
-      unitMode: "vnt",
-      allowedUnits: ["vnt"],
-      defaultUnit: "vnt",
-      unitLabel: "vnt.",
-      layers: ["standard", "uv3d", "foil"],
-      foilSlug: "atvirukai-aukso-folija",
-      technologies: ["digital", "offset", "silkscreen"],
-      defaultTech: "digital",
-      defaultVolume: 100,
-      presets: [1, 10, 25, 50, 100, 250, 500, 1000],
-      variants: [
-        { id: "A6", name: "A6", dims: "105 × 148 mm", svg: "A6", factor: 1.0 },
-        { id: "DL", name: "DL", dims: "99 × 210 mm", svg: "format-dl-pion", factor: 1.14 },
-        { id: "A5", name: "A5", dims: "148 × 210 mm", svg: "A5", factor: 1.4 },
-      ],
-      keywords: "atvirukai a6 dl a5 vokas 3d uv folija",
-    },
-    {
-      id: "folders",
-      name: "Aplankai",
-      category: "print",
-      unitMode: "vnt",
-      allowedUnits: ["vnt"],
-      defaultUnit: "vnt",
-      unitLabel: "vnt.",
-      layers: ["standard", "foil"],
-      foilSlug: "aplankai-aukso-folija",
-      technologies: ["offset", "digital"],
-      defaultTech: "offset",
-      defaultVolume: 250,
-      presets: [25, 50, 100, 250, 500, 1000],
-      variants: [
-        { id: "crease_1", name: "Standartinis (1 big.)", dims: "A4 · 350 g", svg: "folder-standard-1-crease", factor: 0.94 },
-        { id: "crease_2", name: "Standartinis (2 big.)", dims: "A4 · 350 g", svg: "folder-standard-2-crease", factor: 1.0 },
-        { id: "crease_2_plus", name: "Standart. Plus", dims: "A4 · talpus", svg: "folder-standard-plus-2-crease", factor: 1.12 },
-      ],
-      keywords: "aplankai deklai imautes bigavimas gc1 kartonas folija",
-    },
-    {
-      id: "uv3d_service",
-      name: "3D UV lakavimas (A3)",
-      category: "print",
-      unitMode: "lapai",
-      allowedUnits: ["lapai"],
-      defaultUnit: "lapai",
-      unitLabel: "lapų",
-      layers: ["uv3d"],
-      exactKey: "uv3d_a3",
-      technologies: ["digital"],
-      defaultTech: "digital",
-      defaultVolume: 100,
-      presets: [5, 10, 25, 50, 100, 150, 200, 300, 400, 500, 600, 700, 800, 900, 1000],
-      keywords: "3d uv lakavimas a3 22 36 61 80 100 mic iskilus lakas lapai",
-    },
-    {
-      id: "calendars",
-      name: "Kalendoriai (2027 m.)",
-      category: "print",
-      unitMode: "vnt",
-      allowedUnits: ["vnt"],
-      defaultUnit: "vnt",
-      unitLabel: "vnt.",
-      layers: ["standard"],
-      technologies: ["digital", "offset"],
-      defaultTech: "digital",
-      defaultVolume: 50,
-      presets: [1, 10, 25, 50, 100, 250, 500],
-      variants: [
-        { id: "wall_2027_3part", name: "Sieninis 3 dalių", dims: "2027 m. kolekcija", svg: "A4", factor: 1.0 },
-        { id: "wall_2027_1part", name: "Sieninis 1 dalies", dims: "2027 m. kolekcija", svg: "A4", factor: 0.78 },
-        { id: "desk_2027", name: "Stalinis vartomas", dims: "2027 m. kolekcija", svg: "format-a5-poziom", factor: 0.85 },
-        { id: "pocket_2027", name: "Kišeninis", dims: "70 × 100 mm", svg: "format-a7-pion", factor: 0.16 },
-      ],
-      keywords: "kalendoriai 2027 sieniniai staliniai kiseniniai",
-    },
-    {
-      id: "catalogs",
-      name: "Katalogai",
-      category: "print",
-      unitMode: "vnt",
-      allowedUnits: ["vnt"],
-      defaultUnit: "vnt",
-      unitLabel: "vnt.",
-      layers: ["standard"],
-      technologies: ["digital", "offset"],
-      defaultTech: "digital",
-      defaultVolume: 100,
-      hasPages: true,
-      pageOptions: [16, 24, 32, 48, 64],
-      defaultPages: 24,
-      presets: [1, 10, 25, 50, 100, 250, 500, 1000],
-      variants: [
-        { id: "A5", name: "A5 kabėmis", dims: "148 × 210 mm", svg: "A5", factor: 1.0 },
-        { id: "A4", name: "A4 kabėmis", dims: "210 × 297 mm", svg: "A4", factor: 1.52 },
-        { id: "A4_pur", name: "A4 klijuotas PUR", dims: "210 × 297 mm", svg: "A4", factor: 1.88 },
-      ],
-      keywords: "katalogai pur kabemis puslapiai ofsetine skaitmenine",
-    },
-    {
-      id: "booklets",
-      name: "Bukletai",
-      category: "print",
-      unitMode: "vnt",
-      allowedUnits: ["vnt"],
-      defaultUnit: "vnt",
-      unitLabel: "vnt.",
-      layers: ["standard"],
-      technologies: ["digital", "offset"],
-      defaultTech: "digital",
-      defaultVolume: 100,
-      hasPages: true,
-      pageOptions: [8, 12, 16, 20, 24],
-      defaultPages: 12,
-      presets: [1, 10, 25, 50, 100, 250, 500, 1000],
-      variants: [
-        { id: "A5", name: "A5", dims: "148 × 210 mm", svg: "A5", factor: 0.9 },
-        { id: "A4", name: "A4", dims: "210 × 297 mm", svg: "A4", factor: 1.35 },
-        { id: "sq_210", name: "210 × 210 mm", dims: "Kvadratinis", svg: "format-150-150", factor: 1.28 },
-      ],
-      keywords: "bukletai segti kabemis 8 12 16 20 24 psl",
-    },
-    {
-      id: "notepads",
-      name: "Užrašų lapeliai",
-      category: "print",
-      unitMode: "vnt",
-      allowedUnits: ["vnt"],
-      defaultUnit: "vnt",
-      unitLabel: "vnt.",
-      layers: ["standard"],
-      technologies: ["offset", "digital"],
-      defaultTech: "offset",
-      defaultVolume: 100,
-      presets: [10, 25, 50, 100, 250, 500, 1000],
-      variants: [
-        { id: "A6_50", name: "A6 (50 lapų)", dims: "105 × 148 mm", svg: "A6", factor: 1.0 },
-        { id: "A5_50", name: "A5 (50 lapų)", dims: "148 × 210 mm", svg: "A5", factor: 1.58 },
-        { id: "cube_90", name: "Kubas 90×90", dims: "400 lapų", svg: "format-65-65", factor: 2.65 },
-      ],
-      keywords: "uzrasu lapeliai blokeliai kubai klijuoti",
-    },
-    {
-      id: "stickers",
-      name: "Lipdukai",
-      category: "print",
-      unitMode: "vnt",
-      allowedUnits: ["vnt"],
-      defaultUnit: "vnt",
-      unitLabel: "vnt.",
-      layers: ["standard"],
-      technologies: ["digital", "wide_format", "silkscreen"],
-      defaultTech: "digital",
-      defaultVolume: 100,
-      presets: [1, 10, 50, 100, 250, 500, 1000],
-      variants: [
-        { id: "paper", name: "Popieriniai", dims: "Stačiakampiai", svg: "format-85-55", factor: 1.0 },
-        { id: "contour", name: "Figūriniai", dims: "Kontūrinis pjovimas", svg: "format-65-65", factor: 1.35 },
-        { id: "pvc", name: "PVC atsparūs", dims: "Drėgmei ir UV", svg: "format-85-55", factor: 1.5 },
-      ],
-      keywords: "lipdukai popieriniai pvc figuriniai konturiniai silkografija",
-    },
-    {
-      id: "canvas",
-      name: "Spauda ant drobės",
-      category: "print",
-      unitMode: "m2",
-      allowedUnits: ["m2", "vnt"],
-      defaultUnit: "vnt",
-      unitLabel: "vnt.",
-      layers: ["standard"],
-      technologies: ["wide_format"],
-      defaultTech: "wide_format",
-      defaultVolume: 1,
-      defaultWidthCm: 60,
-      defaultHeightCm: 90,
-      areaPresets: [
-        { label: "40 × 60 cm", w: 40, h: 60 },
-        { label: "60 × 90 cm", w: 60, h: 90 },
-        { label: "80 × 120 cm", w: 80, h: 120 },
-      ],
-      presets: [1, 2, 5, 10, 20],
-      m2Presets: [1, 2, 5, 10, 20],
-      variants: [
-        { id: "framed_3cm", name: "Ant 3 cm porėmio", dims: "Paruošta kabinti", svg: "format-a4-poziom", factor: 1.0 },
-        { id: "roll_only", name: "Drobė be porėmio", dims: "Rulone (m²)", svg: "format-a4-poziom", factor: 0.65 },
-      ],
-      keywords: "drobe fotodrobe paveikslas poremis placiaformate m2",
-    },
-    {
-      id: "banners",
-      name: "Tentai (iki 1,6 m)",
-      category: "outdoor",
-      unitMode: "m2",
-      allowedUnits: ["m2", "vnt"],
-      defaultUnit: "m2",
-      unitLabel: "m²",
-      layers: ["standard"],
-      technologies: ["wide_format"],
-      defaultTech: "wide_format",
-      defaultVolume: 5,
-      maxSeamlessWidthCm: 160,
-      defaultWidthCm: 150,
-      defaultHeightCm: 300,
-      areaPresets: [
-        { label: "100 × 200 cm", w: 100, h: 200 },
-        { label: "150 × 300 cm", w: 150, h: 300 },
-        { label: "160 × 400 cm", w: 160, h: 400 },
-      ],
-      presets: [1, 2, 5, 10, 20],
-      m2Presets: [1, 2, 5, 10, 20, 50],
-      variants: [
-        { id: "pvc_510", name: "PVC 510 g (su žiedais)", dims: "Plotis iki 1,6 m be siūlės", svg: "format-dl-poziom", factor: 1.0 },
-        { id: "mesh", name: "Tinklinis Mesh", dims: "Vėjui laidus", svg: "format-dl-poziom", factor: 1.12 },
-        { id: "blockout", name: "Blockout 4+4", dims: "Dvipusis tentas", svg: "format-dl-poziom", factor: 1.55 },
-      ],
-      keywords: "tentai lauko reklama pvc mesh blockout 1.6 m placiaformate m2",
-    },
-    {
-      id: "flags",
-      name: "Vėliavos",
-      category: "outdoor",
-      unitMode: "m2",
-      allowedUnits: ["m2", "vnt"],
-      defaultUnit: "m2",
-      unitLabel: "m²",
-      layers: ["standard"],
-      technologies: ["wide_format", "silkscreen"],
-      defaultTech: "wide_format",
-      defaultVolume: 2,
-      defaultWidthCm: 100,
-      defaultHeightCm: 200,
-      areaPresets: [
-        { label: "100 × 150 cm", w: 100, h: 150 },
-        { label: "100 × 200 cm", w: 100, h: 200 },
-        { label: "150 × 300 cm", w: 150, h: 300 },
-      ],
-      presets: [1, 2, 5, 10, 25],
-      m2Presets: [1, 2, 5, 10, 20],
-      variants: [
-        { id: "classic_115", name: "Reklaminė 115 g", dims: "Sublimacinė spauda", svg: "A4", factor: 1.0 },
-        { id: "beach_flag", name: "Paplūdimio vėliava", dims: "Spaudinys (m²)", svg: "format-dl-pion", factor: 1.25 },
-      ],
-      keywords: "veliavos papludimio reklamines lauko reklama m2",
-    },
-    {
-      id: "vinyl_stickers",
-      name: "Viniliniai lipdukai",
-      category: "outdoor",
-      unitMode: "m2",
-      allowedUnits: ["m2", "vnt"],
-      defaultUnit: "m2",
-      unitLabel: "m²",
-      layers: ["standard"],
-      technologies: ["wide_format", "silkscreen"],
-      defaultTech: "wide_format",
-      defaultVolume: 2,
-      defaultWidthCm: 150,
-      defaultHeightCm: 100,
-      areaPresets: [
-        { label: "100 × 100 cm", w: 100, h: 100 },
-        { label: "150 × 100 cm", w: 150, h: 100 },
-        { label: "200 × 150 cm", w: 200, h: 150 },
-      ],
-      presets: [1, 2, 5, 10, 20],
-      m2Presets: [1, 2, 5, 10, 20, 50],
-      variants: [
-        { id: "pvc_std", name: "Blizgi / matinė PVC", dims: "Vitrinoms ir sienoms", svg: "format-a4-poziom", factor: 1.0 },
-        { id: "one_way", name: "One Way Vision", dims: "Perforuota stiklui", svg: "format-a4-poziom", factor: 1.38 },
-        { id: "cast_auto", name: "Lieta automobilinė", dims: "Transportui", svg: "format-a4-poziom", factor: 1.65 },
-      ],
-      keywords: "viniliniai lipdukai vitrinos one way vision automobiliai m2",
-    },
-    {
-      id: "plotter_cutting",
-      name: "Plėvelių pjaustymas",
-      category: "outdoor",
-      unitMode: "m2",
-      allowedUnits: ["m2", "vnt"],
-      defaultUnit: "m2",
-      unitLabel: "m²",
-      layers: ["standard"],
-      technologies: ["wide_format"],
-      defaultTech: "wide_format",
-      defaultVolume: 2,
-      defaultWidthCm: 100,
-      defaultHeightCm: 100,
-      areaPresets: [
-        { label: "100 × 50 cm", w: 100, h: 50 },
-        { label: "100 × 100 cm", w: 100, h: 100 },
-        { label: "200 × 100 cm", w: 200, h: 100 },
-      ],
-      presets: [1, 2, 5, 10, 20],
-      m2Presets: [1, 2, 5, 10, 20],
-      variants: [
-        { id: "oracal_color", name: "Oracal spalvota", dims: "Su perkėlimo juosta", svg: "format-150-150", factor: 1.0 },
-        { id: "print_cut", name: "Spauda + ploteriavimas", dims: "Kontūrinis pjovimas", svg: "format-150-150", factor: 1.35 },
-        { id: "frosted_glass", name: "Šerkšno stiklo plėvelė", dims: "Matinė biurams", svg: "format-150-150", factor: 1.28 },
-      ],
-      keywords: "pleveliu pjaustymas ploteriavimas oracal serksno raides m2",
     },
   ];
 
@@ -649,10 +179,32 @@
     "format-sra3-pion": { name: "SRA3", dims: "320 × 450 mm", w: 320, h: 450 },
     "format-a2-plus-poziom": { name: "A2+", dims: "620 × 440 mm", w: 620, h: 440 },
     "format-b2-plus-poziom": { name: "B2+", dims: "680 × 480 mm", w: 680, h: 480 },
+    // Sirma format icons
     A6: { name: "A6", dims: "105 × 148 mm", w: 105, h: 148 },
+    DL: { name: "DL", dims: "99 × 210 mm", w: 99, h: 210 },
     A5: { name: "A5", dims: "148 × 210 mm", w: 148, h: 210 },
     A4: { name: "A4", dims: "210 × 297 mm", w: 210, h: 297 },
     A3: { name: "A3", dims: "297 × 420 mm", w: 297, h: 420 },
+    A2: { name: "A2", dims: "420 × 594 mm", w: 420, h: 594 },
+    A1: { name: "A1", dims: "594 × 840 mm", w: 594, h: 840 },
+    A0: { name: "A0", dims: "840 × 1188 mm", w: 840, h: 1188 },
+    A5_1F: { name: "A5 + 1 lenk.", dims: "148 × 210 mm", w: 148, h: 210 },
+    A4_1_2F: { name: "A4 + 1–2 lenk.", dims: "210 × 297 mm", w: 210, h: 297 },
+    A3_1F: { name: "A3 + 1 lenk.", dims: "297 × 420 mm", w: 297, h: 420 },
+    "3A4_200G": { name: "Trigubas A4", dims: "627 × 297 mm", w: 627, h: 297 },
+    "90x50": { name: "90 × 50", dims: "90 × 50 mm", w: 90, h: 50 },
+    "140x100": { name: "140 × 100", dims: "140 × 100 mm", w: 140, h: 100 },
+    A4_folder: { name: "A4 aplankas", dims: "Su kišene", w: 225, h: 310, kind: "folder" },
+    "1_dalies": { name: "1 dalies", dims: "Sieninis (310 mm)", w: 310, h: 480 },
+    "3_daliu": { name: "3 dalių", dims: "Sieninis (310 mm)", w: 310, h: 720 },
+    "3_daliu_intarpas": { name: "3 dalių + int.", dims: "Su intarpais", w: 310, h: 790 },
+    trys_viename: { name: "Trys viename", dims: "Sieninis (310 mm)", w: 310, h: 560 },
+    foto_A4: { name: "Foto A4", dims: "210 × 297 mm", w: 210, h: 297 },
+    foto_A3: { name: "Foto A3", dims: "297 × 420 mm", w: 297, h: 420 },
+    kiseninis: { name: "Kišeninis", dims: "60 × 90 mm", w: 60, h: 90 },
+    staciakampe: { name: "Stačiakampė", dims: "33 dydžiai (cm)", w: 90, h: 60 },
+    kvadratine: { name: "Kvadratinė", dims: "10 dydžių (cm)", w: 70, h: 70 },
+    all_sizes: { name: "Standartiniai", dims: "20 dydžių (cm)", w: 300, h: 150 },
   };
 
   const VALUE_LABELS = {
@@ -678,13 +230,29 @@
   };
 
   const FORMAT_SORT_ORDER = [
-    "format-a3-pion", "format-a4-pion", "format-a4-poziom",
-    "format-a5-pion", "format-a5-poziom", "format-a6-pion", "format-a6-poziom",
-    "format-a7-pion", "format-dl-pion", "format-dl-poziom",
-    "format-198-210", "format-105-297", "format-150-150",
-    "format-90-50", "format-85-55", "format-65-65", "format-85-25",
-    "folder-standard-1-crease", "folder-standard-2-crease", "folder-standard-plus-2-crease",
-    "format-sra3-pion", "format-a2-plus-poziom", "format-b2-plus-poziom",
+    "format-a3-pion",
+    "format-a4-pion",
+    "format-a4-poziom",
+    "format-a5-pion",
+    "format-a5-poziom",
+    "format-a6-pion",
+    "format-a6-poziom",
+    "format-a7-pion",
+    "format-dl-pion",
+    "format-dl-poziom",
+    "format-198-210",
+    "format-105-297",
+    "format-150-150",
+    "format-90-50",
+    "format-85-55",
+    "format-65-65",
+    "format-85-25",
+    "folder-standard-1-crease",
+    "folder-standard-2-crease",
+    "folder-standard-plus-2-crease",
+    "format-sra3-pion",
+    "format-a2-plus-poziom",
+    "format-b2-plus-poziom",
   ];
 
   function round2(n) {
@@ -717,8 +285,10 @@
   function sortValues(key, values) {
     const arr = values.slice();
     if (
-      key === "paperFormat" || key === "paperFormatFolded" ||
-      key === "folderFormat" || key === "planoFormat"
+      key === "paperFormat" ||
+      key === "paperFormatFolded" ||
+      key === "folderFormat" ||
+      key === "planoFormat"
     ) {
       arr.sort((a, b) => {
         const ia = FORMAT_SORT_ORDER.indexOf(a);
@@ -741,7 +311,9 @@
       arr.sort((a, b) => (a === "none" ? -1 : b === "none" ? 1 : a.localeCompare(b)));
     } else if (key === "paperWeight") {
       const rank = {
-        "matt-250g": 0, "matt-300g": 1, "matt-350g": 2,
+        "matt-250g": 0,
+        "matt-300g": 1,
+        "matt-350g": 2,
         "back-gc1-cardboard-300g-bottom-white": 3,
       };
       arr.sort((a, b) => (rank[a] ?? 9) - (rank[b] ?? 9));
@@ -749,24 +321,26 @@
     return arr;
   }
 
+  // ==================== TAB 1: CHROMAPRINT FOIL ====================
+
   function getFoilTiers(dataset, item) {
     if (!dataset || !item) return [];
-    const src = SOURCES.CHROMA_PREFIX + " · " + (dataset.slug ? dataset.slug + ".json" : dataset.product_id);
+    const sourceLabel = "ChromaPrint bazė";
     if (Array.isArray(dataset.volumes) && Array.isArray(item.prices)) {
       return dataset.volumes.map((volume, idx) => ({
-        volume,
+        key: String(volume),
+        volume: Number(volume),
         basePrice: Number(item.prices[idx]),
-        confidence: CONFIDENCE.FOIL,
-        sourceFile: src,
+        sourceLabel,
         interpolated: false,
       }));
     }
     if (Array.isArray(item.tiers)) {
       return item.tiers.map(([volume, basePrice]) => ({
+        key: String(volume),
         volume: Number(volume),
         basePrice: Number(basePrice),
-        confidence: CONFIDENCE.FOIL,
-        sourceFile: src,
+        sourceLabel,
         interpolated: false,
       }));
     }
@@ -850,503 +424,249 @@
     return groups;
   }
 
-  function computeStandardProduct(stdData, productId, config) {
-    if (!stdData || !stdData.products) return { tiers: [], summaryParts: [], resolvedConfig: config };
+  // ==================== TAB 2: SIRMA.LT REAL PRICES ====================
 
-    if (productId === "flyers") {
-      const prod = stdData.products.flyers;
-      const variants = prod.variants;
-
-      const format = config.format || "A5";
-      let color = config.color || "4+4";
-      let folding = config.folding || "none";
-
-      const formatVariants = variants.filter((v) => v.format === format);
-      const validColors = Array.from(new Set(formatVariants.map((v) => v.color)));
-      if (!validColors.includes(color)) color = validColors[0];
-
-      const colorVariants = formatVariants.filter((v) => v.color === color);
-      const validFoldings = Array.from(new Set(colorVariants.map((v) => v.folding)));
-      if (!validFoldings.includes(folding)) folding = validFoldings[0];
-
-      const variant =
-        colorVariants.find((v) => v.folding === folding) || colorVariants[0] || variants[0];
-
-      const tiers = prod.volumes.map((vol, idx) => {
-        const basePrice = Number(variant.prices[idx]);
-        const isOffset = variant.offsetFrom != null && vol >= variant.offsetFrom;
-        const productionType = isOffset ? "Ofsetinė" : "Skaitmeninė";
-        const leadTime = isOffset ? "3–4 d. d." : "1–2 d. d.";
-
-        let cheaperHint = null;
-        if (idx + 1 < prod.volumes.length && Number(variant.prices[idx + 1]) < basePrice) {
-          cheaperHint = {
-            targetQty: prod.volumes[idx + 1],
-            targetBasePrice: Number(variant.prices[idx + 1]),
-          };
-        }
-
-        return {
-          volume: vol,
-          basePrice,
-          productionType,
-          leadTime,
-          offsetFrom: variant.offsetFrom,
-          cheaperHint,
-          confidence: CONFIDENCE.EXACT,
-          sourceFile: SOURCES.STANDARD_XLSX,
-          interpolated: false,
-        };
-      });
-
-      const summaryParts = [
-        variant.format + " (" + variant.dims + ")",
-        prod.paper,
-        variant.color,
-        variant.folding === "1_2_folds" ? "1 arba 2 lenkimai" : "Be lenkimo",
-      ];
-
+  function reconcileSirmaVariant(product, desired, changedKey) {
+    if (!product || !product.hasPublicPrices || !Array.isArray(product.variants) || !product.variants.length) {
       return {
-        productTitle: prod.name,
-        unitLabel: prod.unit_label,
-        confidence: CONFIDENCE.EXACT,
-        sourceFile: SOURCES.STANDARD_XLSX,
-        resolvedConfig: { format: variant.format, color: variant.color, folding: variant.folding },
-        validColors,
-        validFoldings,
-        tiers,
-        summaryParts,
-        offsetFrom: variant.offsetFrom,
+        hasPublicPrices: false,
+        variant: null,
+        selection: {},
+        groups: { formats: [], papers: [], colors: [] },
       };
     }
 
-    if (productId === "business_cards") {
-      const prod = stdData.products.business_cards;
-      const color = config.color === "4+0" ? "4+0" : "4+4";
-      const lamination = prod.addons.lamination[config.lamination] ? config.lamination : "none";
-      const uv3d = prod.addons.uv3d[config.uv3d] ? config.uv3d : "none";
-      const rounding = Boolean(config.rounding);
+    const variants = product.variants;
+    const def = product.defaultSelection || {};
+    const target = {
+      formatId: (desired && desired.formatId) || def.formatId || variants[0].formatId,
+      paper: (desired && desired.paper) || def.paper || variants[0].paper,
+      color: (desired && desired.color) || def.color || variants[0].color,
+    };
 
-      const hasAddon = lamination !== "none" || uv3d !== "none" || rounding;
-      const leadTime = hasAddon ? prod.addon_lead_time : prod.base_lead_time;
-      const productionType = "Skaitmeninė";
-
-      const baseArr = prod.base_prices[color];
-      const lamArr = prod.addons.lamination[lamination].prices;
-      const uvArr = prod.addons.uv3d[uv3d].prices;
-      const rndArr = rounding ? prod.addons.rounding.prices : [0, 0, 0, 0, 0];
-
-      const tiers = prod.volumes.map((vol, idx) => ({
-        volume: vol,
-        basePrice: round2(baseArr[idx] + lamArr[idx] + uvArr[idx] + rndArr[idx]),
-        productionType,
-        leadTime,
-        offsetFrom: null,
-        confidence: CONFIDENCE.EXACT,
-        sourceFile: SOURCES.STANDARD_XLSX,
-        interpolated: false,
-      }));
-
-      const summaryParts = [prod.format, prod.paper, color];
-      if (lamination !== "none") summaryParts.push("Laminavimas: " + prod.addons.lamination[lamination].label);
-      if (uv3d !== "none") summaryParts.push(prod.addons.uv3d[uv3d].label);
-      if (rounding) summaryParts.push(prod.addons.rounding.label);
-
-      return {
-        productTitle: prod.name,
-        unitLabel: prod.unit_label,
-        confidence: CONFIDENCE.EXACT,
-        sourceFile: SOURCES.STANDARD_XLSX,
-        resolvedConfig: { color, lamination, uv3d, rounding },
-        tiers,
-        summaryParts,
-        leadTime,
-        offsetFrom: null,
-      };
+    let pool = variants;
+    if (changedKey === "formatId") {
+      const matched = variants.filter((v) => v.formatId === target.formatId);
+      if (matched.length) pool = matched;
+    } else if (changedKey === "paper") {
+      const matched = variants.filter((v) => v.paper === target.paper);
+      if (matched.length) pool = matched;
+    } else if (changedKey === "color") {
+      const matched = variants.filter((v) => v.color === target.color);
+      if (matched.length) pool = matched;
     }
 
-    if (productId === "letterheads") {
-      const prod = stdData.products.letterheads;
-      const tiers = prod.volumes.map((vol, idx) => {
-        const isOffset = vol >= prod.offsetFrom;
-        return {
-          volume: vol,
-          basePrice: Number(prod.prices[idx]),
-          productionType: isOffset ? "Ofsetinė" : "Skaitmeninė",
-          leadTime: isOffset ? "3–4 d. d." : "1–2 d. d.",
-          offsetFrom: prod.offsetFrom,
-          confidence: CONFIDENCE.EXACT,
-          sourceFile: SOURCES.STANDARD_XLSX,
-          interpolated: false,
-        };
-      });
-
-      return {
-        productTitle: prod.name,
-        unitLabel: prod.unit_label,
-        confidence: CONFIDENCE.EXACT,
-        sourceFile: SOURCES.STANDARD_XLSX,
-        resolvedConfig: {},
-        tiers,
-        summaryParts: [prod.format + " (" + prod.dims + ")", prod.paper, prod.color],
-        offsetFrom: prod.offsetFrom,
-      };
+    let best = pool[0];
+    let bestScore = -1;
+    for (const v of pool) {
+      let score = 0;
+      if (v.formatId === target.formatId) score += 30;
+      if (v.paper === target.paper) score += 20;
+      if (v.color === target.color) score += 10;
+      if (score > bestScore) {
+        bestScore = score;
+        best = v;
+      }
     }
 
-    return { tiers: [], summaryParts: [], resolvedConfig: config };
-  }
+    const resolved = {
+      formatId: best.formatId,
+      paper: best.paper,
+      color: best.color,
+    };
 
-  function computeUv3dProduct(uvData, thicknessId) {
-    if (!uvData || !uvData.thicknesses) return { tiers: [], summaryParts: [] };
-    const thickness =
-      uvData.thicknesses.find((t) => t.id === thicknessId) || uvData.thicknesses[2];
+    // Build option lists with valid/disabled states
+    const seenFmt = new Map();
+    for (const v of variants) {
+      if (!seenFmt.has(v.formatId)) seenFmt.set(v.formatId, v.format);
+    }
+    const formats = Array.from(seenFmt.entries()).map(([id, label]) => ({
+      value: id,
+      label,
+      active: id === resolved.formatId,
+      disabled: false,
+    }));
 
-    const tiers = uvData.volumes.map((vol, idx) => ({
-      volume: vol,
-      basePrice: Number(thickness.prices[idx]),
-      uvLabel: thickness.short + " · 1+0",
-      confidence: CONFIDENCE.EXACT,
-      sourceFile: SOURCES.UV3D_XLS,
-      interpolated: false,
+    const fmtPool = variants.filter((v) => v.formatId === resolved.formatId);
+    const validPapers = new Set(fmtPool.map((v) => v.paper));
+    const allPapers = Array.from(new Set(variants.map((v) => v.paper)));
+    const papers = allPapers.map((paper) => ({
+      value: paper,
+      label: paper,
+      active: paper === resolved.paper,
+      disabled: !validPapers.has(paper),
+    }));
+
+    const paperPool = fmtPool.filter((v) => v.paper === resolved.paper);
+    const validColors = new Set(paperPool.map((v) => v.color));
+    const allColors = Array.from(new Set(variants.map((v) => v.color)));
+    const colors = allColors.map((color) => ({
+      value: color,
+      label: color,
+      active: color === resolved.color,
+      disabled: !validColors.has(color),
     }));
 
     return {
-      productTitle: uvData.name,
-      unitLabel: uvData.unit_label,
-      confidence: CONFIDENCE.EXACT,
-      sourceFile: SOURCES.UV3D_XLS,
-      conditions: uvData.conditions,
-      thickness,
-      tiers,
-      summaryParts: ["A3 lakštas (1+0)", "Lako storis: " + thickness.label, "Iki 10 % dengimo"],
+      hasPublicPrices: true,
+      variant: best,
+      selection: resolved,
+      groups: { formats, papers, colors },
     };
   }
 
-  /**
-   * STRICT VERIFIED-ONLY COMPETITOR LOOKUP.
-   * ZERO formula extrapolation — ONLY exact verified entries in shop.verifiedPrices matching
-   * (productId, format, color, qty) on standard layer are counted in K_min / K_vid / K_med / K_max.
-   * indigopro.lt (isSelf: true) is strictly excluded from market statistics.
-   */
-  function computeMarketBenchmark(shopsData, productId, ctx, ourNetPrice) {
-    const allShops = (shopsData && shopsData.shops) || [];
-    const externalShops = allShops.filter((s) => !s.isSelf);
-    const selfShop = allShops.find((s) => s.isSelf) || null;
-
-    const layer = ctx.layer || "standard";
-    const qty = Math.round(Number(ctx.qty) || 0);
-    const format = ctx.format || (productId === "cards" ? "90x50" : "");
-    const color = ctx.color || ctx.sides || (productId === "posters" ? "4+0" : "4+4");
-    const hasUnverifiedModifiers =
-      layer !== "standard" ||
-      Boolean(ctx.hasAddons) ||
-      ctx.folding === "1_2_folds" ||
-      ctx.tech === "silkscreen" ||
-      Boolean(ctx.useArea);
-
-    const verifiedEntries = [];
-    const shopRows = [];
-
-    for (const s of externalShops) {
-      let match = null;
-      if (!hasUnverifiedModifiers && Array.isArray(s.verifiedPrices)) {
-        match =
-          s.verifiedPrices.find(
-            (vp) =>
-              vp.productId === productId &&
-              vp.format === format &&
-              vp.color === color &&
-              Number(vp.qty) === qty
-          ) || null;
-      }
-
-      if (match) {
-        const price = round2(match.priceNet);
-        verifiedEntries.push(price);
-        shopRows.push({
-          id: s.id,
-          name: s.name,
-          domain: s.domain,
-          url: match.sourceUrl || s.url || ("https://" + s.domain),
-          city: s.city,
-          segment: s.segment,
-          isSelf: false,
-          pricingMode: s.pricingMode,
-          status: "verified",
-          statusLabel: "Patvirtinta kaina (be PVM)",
-          lastChecked: match.checkedAt || s.lastChecked,
-          vatStatus: match.vatStatus || "ex_vat",
-          note: match.note || s.dataNote || "",
-          price,
-        });
-      } else {
-        shopRows.push({
-          id: s.id,
-          name: s.name,
-          domain: s.domain,
-          url: s.url || ("https://" + s.domain),
-          city: s.city,
-          segment: s.segment,
-          isSelf: false,
-          pricingMode: s.pricingMode,
-          status: "no_data",
-          statusLabel: "Nėra duomenų / tik užklausa",
-          lastChecked: s.lastChecked,
-          vatStatus: null,
-          note: s.dataNote || "",
-          price: null,
-        });
-      }
+  function computeSirmaTiers(product, variant, activeAddons, activeUnit) {
+    if (!product || !product.hasPublicPrices || !variant || !Array.isArray(variant.entries)) {
+      return [];
     }
 
-    if (selfShop) {
-      shopRows.push({
-        id: selfShop.id,
-        name: selfShop.name,
-        domain: selfShop.domain,
-        url: selfShop.url || ("https://" + selfShop.domain),
-        city: selfShop.city,
-        segment: selfShop.segment,
-        isSelf: true,
-        pricingMode: selfShop.pricingMode,
-        status: "self",
-        statusLabel: "SAVAS · neįtraukta į vidurkį",
-        lastChecked: selfShop.lastChecked,
-        vatStatus: "ex_vat",
-        note: selfShop.dataNote || "",
-        price: ourNetPrice != null ? round2(ourNetPrice) : null,
-      });
-    }
+    const addonsMap = activeAddons || {};
+    const validAddonIds = new Set((variant.addonDefs || []).map((a) => a.id));
 
-    // Sort: verified prices ascending first, then self, then no_data alphabetically
-    shopRows.sort((a, b) => {
-      const rank = (r) => (r.status === "verified" ? 0 : r.status === "self" ? 1 : 2);
-      const ra = rank(a);
-      const rb = rank(b);
-      if (ra !== rb) return ra - rb;
-      if (a.price != null && b.price != null) return a.price - b.price;
-      return a.name.localeCompare(b.name, "lt");
-    });
+    return variant.entries.map((entry) => {
+      let addonSum = 0;
+      const appliedAddonLabels = [];
+      if (entry.addons) {
+        for (const def of variant.addonDefs || []) {
+          if (addonsMap[def.id] && validAddonIds.has(def.id) && entry.addons[def.id] != null) {
+            addonSum += Number(entry.addons[def.id]);
+            appliedAddonLabels.push(def.label);
+          }
+        }
+      }
 
-    const verifiedCount = verifiedEntries.length;
-    if (verifiedCount === 0) {
+      const basePrice = round2(Number(entry.priceNet) + addonSum);
+
+      if (product.mode === "size_list") {
+        const areaM2 = Number(entry.areaM2 || 1);
+        const isM2 = activeUnit === "m2";
+        return {
+          key: entry.dimsCm || entry.format,
+          volume: isM2 ? areaM2 : 1,
+          rawQty: 1,
+          areaM2,
+          dimsCm: entry.dimsCm || entry.format,
+          displayQtyLabel: isM2
+            ? formatArea(areaM2) + " m²"
+            : "1 vnt. (" + (entry.dimsCm || entry.format) + ")",
+          subQtyLabel: isM2 ? entry.dimsCm || entry.format : formatArea(areaM2) + " m²",
+          unitDenom: isM2 ? "m²" : "vnt.",
+          basePrice,
+          originalGrossIncVat: entry.originalPriceGrossIncVat || null,
+          sourceLabel: "sirma.lt bazė",
+          url: entry.url,
+          checkedAt: entry.checkedAt,
+          appliedAddonLabels,
+          interpolated: false,
+        };
+      }
+
+      // Standard quantity tiers (vnt. or lapai)
+      const rawQty = Number(entry.qty);
+      let displayQty = rawQty;
+      let unitLabel = "vnt.";
+      let unitDenom = "vnt.";
+      let subQtyLabel = "";
+
+      if (activeUnit === "lapai") {
+        if (variant.itemsPerA3 && variant.itemsPerA3 > 0) {
+          displayQty = Math.max(1, Math.ceil(rawQty / variant.itemsPerA3));
+          unitLabel = product.sheetUnitLabel || "A3 lapų";
+          unitDenom = "A3 lapas";
+          subQtyLabel = formatInt(rawQty) + " vnt. (" + variant.itemsPerA3 + " vnt./A3)";
+        } else if (variant.sheetsPerUnit && variant.sheetsPerUnit > 0) {
+          displayQty = rawQty * variant.sheetsPerUnit;
+          unitLabel = product.sheetUnitLabel || "lapelių";
+          unitDenom = "lapelis";
+          subQtyLabel = formatInt(rawQty) + " blokn. × " + variant.sheetsPerUnit + " lap.";
+        }
+      }
+
       return {
-        hasData: false,
-        verifiedCount: 0,
-        externalCount: externalShops.length,
-        totalCount: allShops.length,
-        selfShop,
-        min: null,
-        avg: null,
-        median: null,
-        max: null,
-        shopRows,
-        positionVsMedianPct: null,
-        positionLabel: "Nėra patvirtintų konkurentų kainų šiai specifikacijai",
-      };
-    }
-
-    verifiedEntries.sort((a, b) => a - b);
-    const min = verifiedEntries[0];
-    const max = verifiedEntries[verifiedCount - 1];
-    const avg = round2(verifiedEntries.reduce((acc, v) => acc + v, 0) / verifiedCount);
-    const mid = Math.floor(verifiedCount / 2);
-    const median =
-      verifiedCount % 2 === 1
-        ? verifiedEntries[mid]
-        : round2((verifiedEntries[mid - 1] + verifiedEntries[mid]) / 2);
-
-    const refPrice = ourNetPrice != null ? Number(ourNetPrice) : median;
-    const positionVsMedianPct = median > 0 ? round1(((refPrice - median) / median) * 100) : 0;
-    let positionLabel = "Rinkos medianos zonoje";
-    if (positionVsMedianPct <= -5) {
-      positionLabel = "Žemiau K_med (" + positionVsMedianPct.toFixed(1).replace(".", ",") + " %)";
-    } else if (positionVsMedianPct >= 5) {
-      positionLabel = "Virš K_med (+" + positionVsMedianPct.toFixed(1).replace(".", ",") + " %)";
-    }
-
-    return {
-      hasData: true,
-      verifiedCount,
-      externalCount: externalShops.length,
-      totalCount: allShops.length,
-      selfShop,
-      min,
-      avg,
-      median,
-      max,
-      shopRows,
-      positionVsMedianPct,
-      positionLabel,
-    };
-  }
-
-  /**
-   * Internal catalog baseline estimate ONLY for catalog products without an exact Excel/Chroma sheet.
-   * Explicitly marked as CONFIDENCE.MARKET ("Rinkos orientyras") / "Vidinis orientyras".
-   */
-  function estimateInternalCatalogPrice(productId, ctx) {
-    const r = INTERNAL_CATALOG_BASELINES;
-    const qty = Math.max(0.1, Number(ctx.qty) || 1);
-    const variantFactor = Number(ctx.variantFactor) || 1;
-    const sides = ctx.sides === "4+0" ? "4+0" : "4+4";
-    const tech = ctx.tech || "digital";
-    const techMult = TECHNOLOGIES[tech] ? TECHNOLOGIES[tech].factor : 1.0;
-    const pages = Number(ctx.pages) || 16;
-    const areaM2 = Math.max(0.05, Number(ctx.areaM2) || 1.0);
-    const unit = ctx.unit || "vnt";
-
-    const scaleCurve = (baseQty, basePrice, exponent) =>
-      basePrice * Math.pow(qty / baseQty, exponent);
-
-    let raw = r.minOrder;
-
-    if (productId === "cards") {
-      raw =
-        sides === "4+0"
-          ? scaleCurve(100, r.cards100_1, 0.74)
-          : scaleCurve(100, r.cards100_2, 0.65);
-      raw *= variantFactor * techMult;
-    } else if (productId === "flyers" || productId === "folded_flyers") {
-      raw = scaleCurve(100, r.flyers100_1, 0.66) * (sides === "4+4" ? 1.24 : 1.0) * variantFactor * techMult;
-    } else if (productId === "letterheads") {
-      raw = scaleCurve(100, r.letterhead100, 0.68) * variantFactor * techMult;
-    } else if (productId === "posters") {
-      if (unit === "m2") {
-        raw = r.bannerM2 * 1.15 * Math.pow(qty, 0.92) * variantFactor;
-      } else if (ctx.useArea) {
-        raw = r.bannerM2 * 1.15 * areaM2 * Math.pow(qty, 0.9) * variantFactor;
-      } else {
-        raw = r.posterA3 * Math.pow(qty, 0.72) * variantFactor * techMult;
-      }
-    } else if (productId === "invitations" || productId === "postcards") {
-      const base = r.cards100_2 * (productId === "invitations" ? 1.95 : 1.55);
-      raw = scaleCurve(100, base, 0.68) * (sides === "4+0" ? 0.85 : 1.0) * variantFactor * techMult;
-    } else if (productId === "folders") {
-      raw = scaleCurve(100, r.folder100, 0.72) * (sides === "4+4" ? 1.14 : 1.0) * variantFactor * techMult;
-    } else if (productId === "calendars") {
-      raw = r.calendar2027_3part * Math.pow(qty, 0.84) * variantFactor * techMult;
-    } else if (productId === "catalogs" || productId === "booklets") {
-      const pageFactor = Math.pow(pages / 16, 0.78);
-      raw = r.brochureA5_unit50 * 50 * Math.pow(qty / 50, 0.74) * pageFactor * variantFactor * techMult;
-    } else if (productId === "notepads") {
-      raw = scaleCurve(100, r.notepad50_100, 0.74) * variantFactor * techMult;
-    } else if (productId === "stickers") {
-      raw = scaleCurve(100, r.stickerPaper100, 0.68) * variantFactor * techMult;
-    } else if (productId === "canvas" || productId === "banners" || productId === "flags" || productId === "vinyl_stickers" || productId === "plotter_cutting") {
-      const rateMap = {
-        canvas: r.canvasM2,
-        banners: r.bannerM2,
-        flags: r.flagM2,
-        vinyl_stickers: r.vinylM2,
-        plotter_cutting: r.plotterM2,
-      };
-      const m2Rate = rateMap[productId] || r.bannerM2;
-      if (unit === "m2") {
-        // qty IS total square meters
-        raw = m2Rate * Math.pow(qty, 0.93) * variantFactor * techMult;
-      } else {
-        // qty IS piece count, each piece has areaM2
-        raw = m2Rate * areaM2 * Math.pow(qty, 0.9) * variantFactor * techMult;
-      }
-    }
-
-    return round2(Math.max(r.minOrder, raw));
-  }
-
-  function computeMarketTiers(_shopsData, productMeta, ctx) {
-    const unit = ctx.unit || productMeta.defaultUnit || "vnt";
-    const presets =
-      unit === "m2" && productMeta.m2Presets
-        ? productMeta.m2Presets
-        : productMeta.presets || [10, 50, 100, 250, 500];
-    const tech = ctx.tech || productMeta.defaultTech || "digital";
-    const techObj = TECHNOLOGIES[tech] || TECHNOLOGIES.digital;
-
-    return presets.map((qty) => {
-      const basePrice = estimateInternalCatalogPrice(productMeta.id, { ...ctx, qty, tech, unit });
-      const isOffset =
-        tech === "offset" ||
-        (productMeta.technologies.includes("offset") && unit === "vnt" && qty >= 2000 && tech !== "silkscreen");
-      return {
-        volume: qty,
+        key: String(rawQty),
+        volume: displayQty,
+        rawQty,
+        displayQtyLabel: formatInt(displayQty) + " " + unitLabel,
+        subQtyLabel,
+        unitDenom,
         basePrice,
-        productionType: isOffset ? "Ofsetinė" : techObj.label.split(" ")[0],
-        leadTime: isOffset ? "3–4 d. d." : techObj.leadTime,
-        confidence: CONFIDENCE.MARKET,
-        sourceFile: SOURCES.INTERNAL_BENCHMARK,
+        sourceLabel: "sirma.lt bazė",
+        url: entry.url,
+        checkedAt: entry.checkedAt,
+        appliedAddonLabels,
         interpolated: false,
       };
     });
   }
 
-  function estimateUv3dAddonFromSheets(uvData, itemQty, itemsPerA3, thicknessId) {
-    const uvComp = computeUv3dProduct(uvData, thicknessId || "61mic");
-    const sheets = Math.max(5, Math.ceil(itemQty / Math.max(1, itemsPerA3 || 2)));
-    const maxVol = uvComp.tiers[uvComp.tiers.length - 1].volume;
-    if (sheets <= maxVol) {
-      const res = interpolateTier(uvComp.tiers, sheets);
-      if (!res.error && res.tier) return res.tier.basePrice;
-    }
-    const last = uvComp.tiers[uvComp.tiers.length - 1];
-    return round2((last.basePrice / last.volume) * sheets);
+  function getAvailableUnitsForSirma(product, variant) {
+    if (!product) return ["vnt"];
+    if (!product.hasPublicPrices) return product.allowedUnits || ["vnt"];
+    if (product.mode === "size_list") return ["m2", "vnt"];
+    const canSheets = Boolean(variant && (variant.itemsPerA3 || variant.sheetsPerUnit));
+    return canSheets ? ["vnt", "lapai"] : ["vnt"];
   }
 
-  function interpolateTier(tiers, rawQty) {
-    const qty = Math.round(Number(rawQty));
-    if (!Number.isFinite(qty) || qty <= 0) {
-      return { error: "Įveskite teigiamą sveiką kiekio skaičių." };
+  // ==================== INTERPOLATION & PRICING MATH ====================
+
+  function interpolateTier(tiers, rawQty, opts) {
+    const isDecimal = Boolean(opts && opts.allowDecimal);
+    const val = isDecimal ? Number(String(rawQty).replace(",", ".")) : Math.round(Number(rawQty));
+    if (!Number.isFinite(val) || val <= 0) {
+      return {
+        error: isDecimal
+          ? "Įveskite teigiamą plotą (pvz., 2,5)."
+          : "Įveskite teigiamą sveiką tiražo skaičių.",
+      };
     }
     if (!tiers || !tiers.length) {
-      return { error: "Nėra bazinių tiražų interpoliacijai." };
+      return { error: "Nėra bazinių eilučių interpoliacijai." };
     }
 
     const sorted = tiers.slice().sort((a, b) => a.volume - b.volume);
-    const exact = sorted.find((t) => t.volume === qty);
+    const exact = sorted.find((t) => Math.abs(t.volume - val) < 1e-6);
     if (exact) return { exact: true, tier: exact };
 
     const minVol = sorted[0].volume;
     const maxVol = sorted[sorted.length - 1].volume;
-    if (qty < minVol || qty > maxVol) {
+    if (val < minVol || val > maxVol) {
+      const minStr = isDecimal ? formatArea(minVol) + " m²" : formatInt(minVol);
+      const maxStr = isDecimal ? formatArea(maxVol) + " m²" : formatInt(maxVol);
       return {
-        error: "Įveskite tarpinį kiekį nuo " + formatInt(minVol) + " iki " + formatInt(maxVol) + ".",
+        error: "Įveskite tarpinę reikšmę nuo " + minStr + " iki " + maxStr + ".",
       };
     }
 
     let lower = sorted[0];
     let upper = sorted[sorted.length - 1];
     for (let i = 0; i < sorted.length - 1; i++) {
-      if (qty > sorted[i].volume && qty < sorted[i + 1].volume) {
+      if (val > sorted[i].volume && val < sorted[i + 1].volume) {
         lower = sorted[i];
         upper = sorted[i + 1];
         break;
       }
     }
 
-    const ratio = (qty - lower.volume) / (upper.volume - lower.volume);
+    const ratio = (val - lower.volume) / (upper.volume - lower.volume);
     const basePrice = round2(lower.basePrice + ratio * (upper.basePrice - lower.basePrice));
 
     const result = {
-      volume: qty,
+      key: "custom_" + val,
+      volume: val,
+      rawQty: isDecimal ? 1 : val,
+      areaM2: isDecimal ? val : undefined,
+      displayQtyLabel: isDecimal
+        ? formatArea(val) + " m²"
+        : formatInt(val) + " " + (upper.unitDenom === "A3 lapas" ? "A3 lapų" : upper.unitDenom === "lapelis" ? "lapelių" : "vnt."),
+      subQtyLabel: "Tiesinė interpoliacija",
+      unitDenom: upper.unitDenom || "vnt.",
       basePrice,
-      confidence: upper.confidence || lower.confidence || CONFIDENCE.EXACT,
-      sourceFile: upper.sourceFile || lower.sourceFile || SOURCES.STANDARD_XLSX,
+      sourceLabel: upper.sourceLabel || lower.sourceLabel,
+      url: upper.url || lower.url,
+      checkedAt: upper.checkedAt || lower.checkedAt,
       interpolated: true,
       interpolatedFrom: [lower.volume, upper.volume],
     };
-
-    if (upper.productionType || lower.productionType) {
-      if (upper.offsetFrom != null) {
-        const isOffset = qty >= upper.offsetFrom;
-        result.productionType = isOffset ? "Ofsetinė" : "Skaitmeninė";
-        result.leadTime = isOffset ? "3–4 d. d." : "1–2 d. d.";
-        result.offsetFrom = upper.offsetFrom;
-      } else {
-        result.productionType = upper.productionType || lower.productionType;
-        result.leadTime = upper.leadTime || lower.leadTime;
-      }
-    }
-    if (upper.uvLabel) result.uvLabel = upper.uvLabel;
 
     return { exact: false, tier: result };
   }
@@ -1368,8 +688,7 @@
 
     const cost = costMode === "manual" ? round2(costManual) : round2(basePrice * (costPct / 100));
     const marginEur = round2(netPrice - cost);
-    const marginPct =
-      netPrice > 0 ? round1((marginEur / netPrice) * 100) : cost > 0 ? -100 : 0;
+    const marginPct = netPrice > 0 ? round1((marginEur / netPrice) * 100) : cost > 0 ? -100 : 0;
 
     const isBelowCost = netPrice + 0.0001 < cost;
     const isLowMargin = !isBelowCost && cost > 0 && marginPct > 0 && marginPct < 15;
@@ -1393,19 +712,19 @@
     };
   }
 
-  function formatFormulaLine(pricing, sourceFile) {
+  function formatFormulaLine(pricing, baseLabel) {
     const coeffStr = Number(pricing.coeff).toFixed(2).replace(".", ",");
     const discStr = String(pricing.discountPct).replace(".", ",");
+    const discTag = pricing.isPartner ? "Partnerio nuolaida " + discStr + " %" : discStr + " %";
     return (
-      "Bazė (" +
+      (baseLabel || "Bazė") +
+      " (" +
       formatEur(pricing.basePrice) +
-      " · " +
-      (sourceFile || SOURCES.STANDARD_XLSX) +
       ") × " +
       coeffStr +
       " × (1 − " +
-      discStr +
-      " %) = " +
+      discTag +
+      ") = " +
       formatEur(pricing.netPrice) +
       " be PVM → + 21 % PVM (" +
       formatEur(pricing.vatAmount) +
@@ -1417,6 +736,10 @@
 
   function formatInt(num) {
     return String(Math.round(Number(num))).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+  }
+
+  function formatArea(num) {
+    return Number(num).toFixed(2).replace(".", ",");
   }
 
   function formatEur(num, decimals) {
@@ -1437,6 +760,7 @@
     return formatEur(val, needs3 ? 3 : 2);
   }
 
+  // Strictly clean client offer text — ZERO internal cost, margin, coeff, ChromaPrint, or sirma.lt leaks!
   function buildClientOfferText(ctx) {
     const lines = ["Pasiūlymas — UAB „Indigo projektai“ (Indigo PRO)", ""];
     lines.push("Gaminys: " + ctx.productTitle);
@@ -1445,39 +769,29 @@
     }
     lines.push(
       "Kiekis: " +
-        formatInt(ctx.displayQty != null ? ctx.displayQty : ctx.volume) +
-        " " +
-        (ctx.unitLabel || "vnt.") +
+        ctx.qtyDisplay +
         (ctx.interpolated ? " (interpoliuotas kiekis)" : "")
     );
-    if (ctx.leadTime) {
-      lines.push("Gamybos terminas: " + ctx.leadTime);
+    if (ctx.pricing.isPartner && ctx.pricing.discountPct > 0) {
+      lines.push("Taikyta partnerio nuolaida: " + String(ctx.pricing.discountPct).replace(".", ",") + " %");
     }
     lines.push("");
     lines.push("Kaina be PVM: " + formatEur(ctx.pricing.netPrice));
     lines.push("PVM (21 %): " + formatEur(ctx.pricing.vatAmount));
     lines.push("Kaina su PVM: " + formatEur(ctx.pricing.grossPrice));
-    const unitDenom =
-      ctx.unitLabel === "lapų" || ctx.unitLabel === "lapai"
-        ? "lapas"
-        : ctx.unitLabel === "m²"
-        ? "m²"
-        : "vnt.";
-    const displayUnitPrice =
-      ctx.displayQty && ctx.displayQty > 0
-        ? ctx.pricing.netPrice / ctx.displayQty
-        : ctx.pricing.unitNet;
-    lines.push("Vieneto kaina be PVM: " + formatUnitEur(displayUnitPrice) + " / " + unitDenom);
+    lines.push(
+      "Vieneto kaina be PVM: " +
+        formatUnitEur(ctx.pricing.unitNet) +
+        " / " +
+        (ctx.unitDenom || "vnt.")
+    );
     return lines.join("\n");
   }
 
   root.IndigoEngine = {
     VAT_RATE,
-    CONFIDENCE,
-    SOURCES,
-    TECHNOLOGIES,
+    TABS,
     FOIL_PRODUCTS,
-    CATALOG_PRODUCTS,
     PARAM_LABELS,
     FORMAT_META,
     VALUE_LABELS,
@@ -1489,16 +803,14 @@
     getFoilTiers,
     reconcileFoilSelection,
     getFoilOptionGroups,
-    computeStandardProduct,
-    computeUv3dProduct,
-    computeMarketBenchmark,
-    estimateInternalCatalogPrice,
-    computeMarketTiers,
-    estimateUv3dAddonFromSheets,
+    reconcileSirmaVariant,
+    computeSirmaTiers,
+    getAvailableUnitsForSirma,
     interpolateTier,
     evaluatePricing,
     formatFormulaLine,
     formatInt,
+    formatArea,
     formatEur,
     formatUnitEur,
     buildClientOfferText,
