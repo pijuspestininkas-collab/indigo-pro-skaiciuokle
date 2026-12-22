@@ -6,38 +6,10 @@
   const Ed = window.IndigoEditor;
   if (!E || !S) return;
 
-  const STORAGE_KEY = "indigo_pro_3tab_settings_v2";
+  const STORAGE_KEY = "indigo_pro_3tab_settings_v3";
   const INDIGO_ORDER = ["skrajutes", "lankstinukai", "vizitines", "blankai", "uv3d_a3"];
 
-  const DEFAULT_SETTINGS = {
-    indigo: {
-      isPartner: false,
-      coeff: 1.0,
-      discountPct: 0,
-      partnerDiscountPct: 50,
-      costMode: "pct",
-      costPct: 60,
-      costManual: 0,
-    },
-    sirma: {
-      isPartner: false,
-      coeff: 1.0,
-      discountPct: 0,
-      partnerDiscountPct: 50,
-      costMode: "pct",
-      costPct: 60,
-      costManual: 0,
-    },
-    foil: {
-      isPartner: false,
-      coeff: 1.0,
-      discountPct: 0,
-      partnerDiscountPct: 50,
-      costMode: "pct",
-      costPct: 100,
-      costManual: 0,
-    },
-  };
+  const DEFAULT_SETTINGS = E.DEFAULT_TAB_SETTINGS;
 
   function loadSettings() {
     try {
@@ -431,7 +403,13 @@
       formatBtnText(btn, btn.dataset.costMode === s.costMode);
     });
     if (activeEl !== els.costInput) {
-      els.costInput.value = s.costMode === "manual" ? String(s.costManual) : String(s.costPct);
+      if (s.costMode === "manual") {
+        els.costInput.value = s.costManual == null ? "" : String(s.costManual);
+        els.costInput.placeholder = "€";
+      } else {
+        els.costInput.value = s.costPct == null ? "" : String(s.costPct);
+        els.costInput.placeholder = "nenurodyta";
+      }
     }
   }
 
@@ -566,11 +544,13 @@
       els.btnToggleLargeTiers.classList.add("is-hidden");
     } else {
       const vis = filtered.visible;
-      const minV = vis.length ? vis[0].volume : 0;
+      const srcTiers = vis.filter((t) => !t.interpolated && !t.extrapolated);
+      const minV = srcTiers.length ? srcTiers[0].volume : vis.length ? vis[0].volume : 0;
       const maxV = vis.length ? vis[vis.length - 1].volume : 0;
       const uLbl = viewMeta.unitLabel || "vnt.";
-      els.qtyRangeHint.textContent =
-        "Šaltinio ribos: " + E.formatInt(minV) + " – " + E.formatInt(maxV) + " " + uLbl + " (be PVM)";
+      els.qtyRangeHint.textContent = viewMeta.allowLowExtrapolation
+        ? "Šaltinio lentelė: " + E.formatInt(minV) + " – " + E.formatInt(maxV) + " " + uLbl + " · nuosavas nuo 1 " + uLbl + " (be PVM)"
+        : "Šaltinio ribos: " + E.formatInt(minV) + " – " + E.formatInt(maxV) + " " + uLbl + " (be PVM)";
 
       if (hasAnyLarge) {
         els.btnToggleLargeTiers.classList.remove("is-hidden");
@@ -593,19 +573,25 @@
         const cardCls =
           "tier-card" + (isActive ? " is-active" : "") + (pr.isBelowCost ? " is-below-cost" : "");
 
-        const marginShort = pr.isBelowCost
-          ? "Žemiau savikainos"
-          : (pr.marginEur >= 0 ? "+" : "") +
-            E.formatEur(pr.marginEur) +
-            " · " +
-            String(pr.marginPct).replace(".", ",") +
-            " %";
-        const marginCls = pr.isBelowCost ? " is-danger" : pr.isLowMargin ? " is-low" : "";
+        let marginHtml = "";
+        if (pr.hasCost) {
+          const marginShort = pr.isBelowCost
+            ? "Žemiau savikainos"
+            : (pr.marginEur >= 0 ? "+" : "") +
+              E.formatEur(pr.marginEur) +
+              " · " +
+              String(pr.marginPct).replace(".", ",") +
+              " %";
+          const marginCls = pr.isBelowCost ? " is-danger" : pr.isLowMargin ? " is-low" : "";
+          marginHtml = '<span class="internal-margin' + marginCls + '">' + escHtml(marginShort) + "</span>";
+        }
 
         const qtyMain = t.displayQtyLabel || E.formatInt(t.volume) + " " + (viewMeta.unitLabel || "vnt.");
         const unitDenom = t.unitDenom || viewMeta.unitDenom || "vnt.";
         const leadText = [t.productionType, t.leadTime].filter(Boolean).join(" · ");
-        const srcBadge = t.sourceFile
+        const srcBadge = t.extrapolated
+          ? "Mažas tiražas · be PVM"
+          : t.sourceFile
           ? t.sourceFile + " · be PVM"
           : (t.sourceLabel || "Bazė") + " · be PVM";
 
@@ -618,6 +604,12 @@
             E.formatEur(t.cheaperHint.targetBasePrice) +
             ")</span>";
         }
+
+        const badgeTagHtml = t.extrapolated
+          ? '<span class="tier-tag is-extrapolated">' + escHtml(t.extrapolationBadge || "Ekstrapoliuota") + "</span>"
+          : t.interpolated
+          ? '<span class="tier-tag">Interpoliuota</span>'
+          : "";
 
         return (
           '<button type="button" class="' +
@@ -645,7 +637,7 @@
           escHtml(srcBadge) +
           "</span>" +
           (t.subQtyLabel ? '<span class="tier-sub">' + escHtml(t.subQtyLabel) + "</span>" : "") +
-          (t.interpolated ? '<span class="tier-tag">Interpoliuota</span>' : "") +
+          badgeTagHtml +
           hintHtml +
           '<div class="tier-card-foot">' +
           '<span class="unit-price">' +
@@ -653,11 +645,7 @@
           " / " +
           escHtml(unitDenom) +
           "</span>" +
-          '<span class="internal-margin' +
-          marginCls +
-          '">' +
-          escHtml(marginShort) +
-          "</span>" +
+          marginHtml +
           "</div>" +
           "</button>"
         );
@@ -672,11 +660,33 @@
     }
     els.activeSummaryCard.classList.remove("is-hidden");
     const pr = view.pricing;
-    const marginCls = pr.isBelowCost ? " is-danger" : pr.isLowMargin ? " is-low" : " is-ok";
-    const costHint =
-      getTabSettings().costMode === "manual"
-        ? "rankinė"
-        : String(getTabSettings().costPct) + " % nuo bazės";
+    const s = getTabSettings();
+    const baseRowLabel = view.extrapolated
+      ? "Ekstrapoliuota bazė (" + view.extrapolationBadge + " · be PVM)"
+      : "Bazinė kaina (" + view.baseSourceLabel + " · be PVM)";
+
+    let costAndMarginRows = "";
+    if (pr.hasCost) {
+      const marginCls = pr.isBelowCost ? " is-danger" : pr.isLowMargin ? " is-low" : " is-ok";
+      const costHint = s.costMode === "manual" ? "rankinė" : String(s.costPct) + " % nuo bazės";
+      costAndMarginRows =
+        '<div class="summary-row"><span>Savikaina (' +
+        escHtml(costHint) +
+        ')</span><span class="summary-val">' +
+        E.formatEur(pr.cost) +
+        "</span></div>" +
+        '<div class="summary-row is-strong"><span>Likusi marža</span><span class="summary-val' +
+        marginCls +
+        '">' +
+        (pr.marginEur >= 0 ? "+" : "") +
+        E.formatEur(pr.marginEur) +
+        " (" +
+        String(pr.marginPct).replace(".", ",") +
+        " %)</span></div>";
+    } else {
+      costAndMarginRows =
+        '<div class="summary-row"><span>Savikaina / marža</span><span class="summary-val is-muted">Savikaina nenurodyta</span></div>';
+    }
 
     els.activeSummaryCard.innerHTML =
       '<div class="block-head">' +
@@ -686,9 +696,9 @@
       "</span>" +
       "</div>" +
       '<div class="summary-rows">' +
-      '<div class="summary-row"><span>Bazinė kaina (' +
-      escHtml(view.baseSourceLabel) +
-      ' · be PVM)</span><span class="summary-val">' +
+      '<div class="summary-row"><span>' +
+      escHtml(baseRowLabel) +
+      '</span><span class="summary-val">' +
       E.formatEur(pr.basePrice) +
       "</span></div>" +
       (pr.discountPct > 0
@@ -719,21 +729,14 @@
           escHtml(view.leadTime) +
           "</span></div>"
         : "") +
-      '<div class="summary-row"><span>Orientacinė savikaina (' +
-      escHtml(costHint) +
-      ')</span><span class="summary-val">' +
-      E.formatEur(pr.cost) +
-      "</span></div>" +
-      '<div class="summary-row is-strong"><span>Likusi marža</span><span class="summary-val' +
-      marginCls +
-      '">' +
-      (pr.marginEur >= 0 ? "+" : "") +
-      E.formatEur(pr.marginEur) +
-      " (" +
-      String(pr.marginPct).replace(".", ",") +
-      " %)</span></div>" +
+      costAndMarginRows +
       "</div>" +
-      (pr.isBelowCost
+      (view.extrapolated
+        ? '<div class="extrapolation-alert"><strong>' +
+          escHtml(view.extrapolationBadge) +
+          ":</strong> mažas tiražas apskaičiuotas ekstrapoliacija (paruošimas + kintamoji vieneto dalis). Prieš galutinį pasiūlymą patikrinkite su gamyba.</div>"
+        : "") +
+      (pr.hasCost && pr.isBelowCost
         ? '<div class="cost-alert">Kaina po nuolaidos yra žemiau nustatytos savikainos — reikalingas patvirtinimas.</div>'
         : "");
   }
@@ -767,15 +770,20 @@
     els.footerVat.textContent = E.formatEur(pr.vatAmount);
     els.footerGross.textContent = E.formatEur(pr.grossPrice);
 
-    els.footerMargin.textContent = pr.isBelowCost
-      ? "Žemiau savikainos"
-      : (pr.marginEur >= 0 ? "+" : "") +
-        E.formatEur(pr.marginEur) +
-        " (" +
-        String(pr.marginPct).replace(".", ",") +
-        " %)";
-    els.footerMargin.className =
-      "footer-val " + (pr.isBelowCost ? "is-danger" : pr.isLowMargin ? "is-low" : "is-ok");
+    if (pr.hasCost) {
+      els.footerMargin.textContent = pr.isBelowCost
+        ? "Žemiau savikainos"
+        : (pr.marginEur >= 0 ? "+" : "") +
+          E.formatEur(pr.marginEur) +
+          " (" +
+          String(pr.marginPct).replace(".", ",") +
+          " %)";
+      els.footerMargin.className =
+        "footer-val " + (pr.isBelowCost ? "is-danger" : pr.isLowMargin ? "is-low" : "is-ok");
+    } else {
+      els.footerMargin.textContent = "Savikaina nenurodyta";
+      els.footerMargin.className = "footer-val is-muted";
+    }
 
     els.btnCopyOffer.disabled = false;
     els.btnCopyOffer.textContent = "Kopijuoti pasiūlymą";
@@ -1019,7 +1027,11 @@
     const customList = state.indigoCustomTiers[pid] || [];
     const allTiers = baseTiers.slice();
     for (const c of customList) {
-      const res = E.interpolateTier(baseTiers, c.volume, { allowDecimal: false });
+      const res = E.interpolateTier(baseTiers, c.volume, {
+        allowDecimal: false,
+        allowLowExtrapolation: true,
+        lowBadgeMode: "indigo",
+      });
       if (!res.error && !res.exact && res.tier) allTiers.push(res.tier);
     }
     allTiers.sort((a, b) => a.volume - b.volume);
@@ -1037,7 +1049,7 @@
     els.tiersSection.classList.remove("is-hidden");
     els.customQtyForm.classList.remove("is-hidden");
     els.customQtyInput.placeholder =
-      activeUnit === "lapai" ? "Nuosavas kiekis (lapų)" : "Nuosavas tiražas (pvz., 750)";
+      activeUnit === "lapai" ? "Nuosavas kiekis (nuo 1 lapo)" : "Nuosavas tiražas (nuo 1, pvz., 10)";
     els.customQtyInput.step = "1";
     els.customQtyInput.min = "1";
 
@@ -1046,13 +1058,15 @@
       unitLabel: activeUnit === "lapai" ? "lapų" : "vnt.",
       unitDenom: activeTier ? activeTier.unitDenom : "vnt.",
       isSizeList: false,
+      allowLowExtrapolation: true,
     });
 
     if (activeTier) {
       const pricing = E.evaluatePricing(activeTier.basePrice, activeTier.volume, settings);
       els.formulaText.textContent = E.formatFormulaLine(
         pricing,
-        "Indigo PRO bazė (" + comp.sourceFile + ")"
+        "Indigo PRO bazė (" + comp.sourceFile + ")",
+        activeTier.extrapolationMeta
       );
 
       renderFooter({
@@ -1061,6 +1075,8 @@
         qtyDisplay: activeTier.displayQtyLabel,
         unitDenom: activeTier.unitDenom,
         interpolated: activeTier.interpolated,
+        extrapolated: Boolean(activeTier.extrapolated),
+        extrapolationBadge: activeTier.extrapolationBadge || "",
         leadTime: activeTier.leadTime || "",
         specLines: comp.specLines,
         specShortLine: comp.specShort,
@@ -1510,7 +1526,11 @@
     const customList = state.foilCustomTiers[meta.slug] || [];
     const allTiers = baseTiers.slice();
     for (const c of customList) {
-      const res = E.interpolateTier(baseTiers, c.volume, { allowDecimal: false });
+      const res = E.interpolateTier(baseTiers, c.volume, {
+        allowDecimal: false,
+        allowLowExtrapolation: true,
+        lowBadgeMode: "foil",
+      });
       if (!res.error && !res.exact && res.tier) allTiers.push(res.tier);
     }
     allTiers.sort((a, b) => a.volume - b.volume);
@@ -1525,7 +1545,7 @@
 
     els.tiersSection.classList.remove("is-hidden");
     els.customQtyForm.classList.remove("is-hidden");
-    els.customQtyInput.placeholder = "Nuosavas tiražas (pvz., 750)";
+    els.customQtyInput.placeholder = "Nuosavas tiražas (1–1 000, pvz., 10)";
     els.customQtyInput.step = "1";
     els.customQtyInput.min = "1";
 
@@ -1534,11 +1554,16 @@
       unitLabel: "vnt.",
       unitDenom: "vnt.",
       isSizeList: false,
+      allowLowExtrapolation: true,
     });
 
     if (activeTier) {
       const pricing = E.evaluatePricing(activeTier.basePrice, activeTier.volume, settings);
-      els.formulaText.textContent = E.formatFormulaLine(pricing, "ChromaPrint bazė");
+      els.formulaText.textContent = E.formatFormulaLine(
+        pricing,
+        "ChromaPrint bazė",
+        activeTier.extrapolationMeta
+      );
 
       const specLines = meta.paramOrder.map(
         (k) => (E.PARAM_LABELS[k] || k) + ": " + E.getValueLabel(k, state.foilParams[k])
@@ -1551,6 +1576,8 @@
         qtyDisplay: E.formatInt(activeTier.volume) + " vnt.",
         unitDenom: "vnt.",
         interpolated: activeTier.interpolated,
+        extrapolated: Boolean(activeTier.extrapolated),
+        extrapolationBadge: activeTier.extrapolationBadge || "",
         specLines,
         specShortLine: meta.paramOrder
           .map((k) => E.getValueLabel(k, state.foilParams[k]))
@@ -1606,7 +1633,7 @@
           productName: state.currentView ? state.currentView.productTitle : "",
           pageUrl: buildShareUrl(),
           partnerDiscountPct: s.isPartner ? s.discountPct : s.partnerDiscountPct || 50,
-          costPct: s.costMode === "pct" ? s.costPct : 60,
+          costPct: s.costMode === "pct" && s.costPct != null ? s.costPct : 60,
         };
       },
       onCatalogPublished: (newCatalog, meta, backupMeta, mode) => {
@@ -1839,9 +1866,17 @@
     });
 
     els.costInput.addEventListener("input", () => {
-      const val = Number(els.costInput.value);
-      if (!Number.isFinite(val) || val < 0) return;
+      const raw = els.costInput.value.trim();
       const s = getTabSettings();
+      if (raw === "") {
+        if (s.costMode === "manual") s.costManual = null;
+        else s.costPct = null;
+        saveSettings(state.settings);
+        renderAll();
+        return;
+      }
+      const val = Number(raw);
+      if (!Number.isFinite(val) || val < 0) return;
       if (s.costMode === "manual") s.costManual = val;
       else s.costPct = Math.min(200, val);
       saveSettings(state.settings);
@@ -1881,7 +1916,11 @@
           activeUnit
         );
         if (!comp) return;
-        const res = E.interpolateTier(comp.tiers, raw, { allowDecimal: false });
+        const res = E.interpolateTier(comp.tiers, raw, {
+          allowDecimal: false,
+          allowLowExtrapolation: true,
+          lowBadgeMode: "indigo",
+        });
         if (res.error) {
           els.customQtyErr.textContent = res.error;
           els.customQtyErr.classList.remove("is-hidden");
@@ -1940,7 +1979,11 @@
       const dataset = await ensureFoilData(state.foilSlug);
       const rec = E.reconcileFoilSelection(dataset, meta.paramOrder, state.foilParams, null);
       const baseTiers = E.getFoilTiers(dataset, rec.item, state.foilOverrides);
-      const res = E.interpolateTier(baseTiers, raw, { allowDecimal: false });
+      const res = E.interpolateTier(baseTiers, raw, {
+        allowDecimal: false,
+        allowLowExtrapolation: true,
+        lowBadgeMode: "foil",
+      });
       if (res.error) {
         els.customQtyErr.textContent = res.error;
         els.customQtyErr.classList.remove("is-hidden");

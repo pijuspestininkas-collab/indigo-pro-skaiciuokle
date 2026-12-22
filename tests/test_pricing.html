@@ -57,10 +57,10 @@
   <div id="summary" class="summary">Vykdomi testai...</div>
   <div id="output"></div>
 
-  <script src="../data/local-fallback-bundle.js?v=20261222-ai"></script>
-  <script src="../js/config.js?v=20261222-ai"></script>
-  <script src="../js/mvp-engine.js?v=20261222-ai"></script>
-  <script src="../js/catalog-sync.js?v=20261222-ai"></script>
+  <script src="../data/local-fallback-bundle.js?v=20261223-fix"></script>
+  <script src="../js/config.js?v=20261223-fix"></script>
+  <script src="../js/mvp-engine.js?v=20261223-fix"></script>
+  <script src="../js/catalog-sync.js?v=20261223-fix"></script>
   <script>
     (async function () {
       const E = window.IndigoEngine;
@@ -667,6 +667,144 @@
             fbValid.text.includes("Matoma 390px telefone") &&
             fbValid.githubIssueUrl.startsWith("https://github.com/pijuspestininkas-collab/indigo-pro-skaiciuokle/issues/new?"),
           "Antigravity tekstas + GitHub Issue URL"
+        );
+
+        // 7. CLEAN DEFAULT COST (NO 60% GUESS) & LOW-QTY EXTRAPOLATION FROM 1 VNT.
+        group("7. Savikainos švara (be numatytojo 60 %) ir mažų tiražų ekstrapoliacija nuo 1 vnt.");
+
+        const defInd = E.DEFAULT_TAB_SETTINGS.indigo;
+        const defSir = E.DEFAULT_TAB_SETTINGS.sirma;
+        const defFoil = E.DEFAULT_TAB_SETTINGS.foil;
+        const prNoCostInd = E.evaluatePricing(72.0, 1000, defInd);
+        const prNoCostSir = E.evaluatePricing(117.0, 1000, defSir);
+        assert(
+          "1 ir 2 langai: savikaina tuščia pagal nutylėjimą (be išgalvoto +40 % / 60 %)",
+          defInd.costPct === null &&
+            defSir.costPct === null &&
+            prNoCostInd.hasCost === false &&
+            prNoCostInd.marginEur === null &&
+            prNoCostInd.isBelowCost === false &&
+            prNoCostSir.hasCost === false &&
+            prNoCostSir.marginEur === null,
+          "Savikaina nenurodyta"
+        );
+
+        const prManualLoss = E.evaluatePricing(72.0, 1000, {
+          isPartner: true,
+          coeff: 1.0,
+          discountPct: 50,
+          costMode: "manual",
+          costManual: 40,
+        });
+        const prPctOk = E.evaluatePricing(72.0, 1000, {
+          isPartner: true,
+          coeff: 1.0,
+          discountPct: 30,
+          costMode: "pct",
+          costPct: 50,
+        });
+        assert(
+          "Įvedus rankinę savikainą (€ arba %) marža ir nuostolio įspėjimas skaičiuojasi iš karto",
+          prManualLoss.hasCost === true &&
+            approx(prManualLoss.netPrice, 36.0, 0.01) &&
+            approx(prManualLoss.marginEur, -4.0, 0.01) &&
+            prManualLoss.isBelowCost === true &&
+            prPctOk.hasCost === true &&
+            approx(prPctOk.netPrice, 50.4, 0.01) &&
+            approx(prPctOk.marginEur, 14.4, 0.01) &&
+            prPctOk.isBelowCost === false,
+          "50 % nuol. vs 40 €: −4,00 € · 30 % nuol. vs 50 %: +14,40 €"
+        );
+
+        const prFoilDefault = E.evaluatePricing(618.02, 1000, defFoil);
+        const foilBaseTiers = E.getFoilTiers(p13b, recNoUv.item);
+        const foilInterp75 = E.interpolateTier(foilBaseTiers, 75, {
+          allowDecimal: false,
+          allowLowExtrapolation: true,
+          lowBadgeMode: "foil",
+        });
+        assert(
+          "3 langas: 100 % savikaina pagal nutylėjimą ir nepaliesta 50–1 000 vnt. tiesinė interpoliacija",
+          defFoil.costPct === 100 &&
+            prFoilDefault.hasCost === true &&
+            approx(prFoilDefault.cost, 618.02, 0.001) &&
+            !foilInterp75.error &&
+            foilInterp75.tier.interpolated === true &&
+            foilInterp75.tier.extrapolated === false,
+          "100 % bazės · 75 vnt. interpoliuota"
+        );
+
+        const p50Tier = foilBaseTiers.find((t) => t.volume === 50);
+        const foilEx1 = E.interpolateTier(foilBaseTiers, 1, { allowDecimal: false, allowLowExtrapolation: true, lowBadgeMode: "foil" });
+        const foilEx5 = E.interpolateTier(foilBaseTiers, 5, { allowDecimal: false, allowLowExtrapolation: true, lowBadgeMode: "foil" });
+        const foilEx10 = E.interpolateTier(foilBaseTiers, 10, { allowDecimal: false, allowLowExtrapolation: true, lowBadgeMode: "foil" });
+        const foilExFormula = E.formatFormulaLine(
+          E.evaluatePricing(foilEx10.tier.basePrice, 10, defFoil),
+          "ChromaPrint bazė",
+          foilEx10.tier.extrapolationMeta
+        );
+        const foilCleanClientOffer = E.buildClientOfferText({
+          productTitle: "Lankstinukai su aukso folija",
+          qtyDisplay: foilEx10.tier.displayQtyLabel,
+          unitDenom: "vnt.",
+          specLines: ["Formatas: A3"],
+          pricing: E.evaluatePricing(foilEx10.tier.basePrice, 10, defFoil),
+        }).toLowerCase();
+        assert(
+          "3 langas (prod_13b): 1, 5, 10 vnt. ekstrapoliacija veikia su žyma „Ekstrapoliuota (< 50 vnt.)“ ir švariu pasiūlymu",
+          !foilEx1.error &&
+            !foilEx5.error &&
+            !foilEx10.error &&
+            foilEx1.tier.extrapolated === true &&
+            foilEx10.tier.extrapolationBadge === "Ekstrapoliuota (< 50 vnt.)" &&
+            foilEx1.tier.basePrice > 0 &&
+            foilEx1.tier.basePrice < foilEx5.tier.basePrice &&
+            foilEx5.tier.basePrice < foilEx10.tier.basePrice &&
+            foilEx10.tier.basePrice < p50Tier.basePrice &&
+            foilExFormula.includes("Ekstrapoliacija iš Q1=50") &&
+            !foilCleanClientOffer.includes("ekstrapol") &&
+            !foilCleanClientOffer.includes("interpol") &&
+            !foilCleanClientOffer.includes("chroma"),
+          "1 vnt.: " + foilEx1.tier.basePrice.toFixed(2) + " € · 10 vnt.: " + foilEx10.tier.basePrice.toFixed(2) + " € (< " + p50Tier.basePrice.toFixed(2) + " €)"
+        );
+
+        const indEx10 = E.interpolateTier(indFly.tiers, 10, {
+          allowDecimal: false,
+          allowLowExtrapolation: true,
+          lowBadgeMode: "indigo",
+        });
+        const negFixedCheck = E.interpolateTier(
+          [
+            { key: "100", volume: 100, basePrice: 10, unitDenom: "vnt." },
+            { key: "200", volume: 200, basePrice: 25, unitDenom: "vnt." },
+          ],
+          10,
+          { allowDecimal: false, allowLowExtrapolation: true, lowBadgeMode: "indigo" }
+        );
+        assert(
+          "1 langas (Skrajutės A5 4+4): 10 vnt. = 10,70 € („Ekstrapoliuota (< min. tiražo)“) ir saugi riba kai fixed < 0",
+          !indEx10.error &&
+            indEx10.tier.extrapolated === true &&
+            indEx10.tier.extrapolationBadge === "Ekstrapoliuota (< min. tiražo)" &&
+            approx(indEx10.tier.basePrice, 10.7, 0.001) &&
+            !negFixedCheck.error &&
+            negFixedCheck.tier.basePrice > 0 &&
+            negFixedCheck.tier.basePrice < 10 &&
+            negFixedCheck.tier.extrapolationMeta.clampedFixed === true,
+          "10 vnt. = " + indEx10.tier.basePrice.toFixed(2) + " € · fixed<0 -> " + negFixedCheck.tier.basePrice.toFixed(2) + " €"
+        );
+
+        const blockZeroFoil = E.interpolateTier(foilBaseTiers, 0, { allowDecimal: false, allowLowExtrapolation: true });
+        const blockNegFoil = E.interpolateTier(foilBaseTiers, -5, { allowDecimal: false, allowLowExtrapolation: true });
+        const blockZeroInd = E.interpolateTier(indFly.tiers, 0, { allowDecimal: false, allowLowExtrapolation: true });
+        const blockNegInd = E.interpolateTier(indFly.tiers, -5, { allowDecimal: false, allowLowExtrapolation: true });
+        assert(
+          "Blokuojamos neigiamos ir nulinės tiražo reikšmės (0 ir −5) 1 ir 3 languose",
+          Boolean(blockZeroFoil.error) &&
+            Boolean(blockNegFoil.error) &&
+            Boolean(blockZeroInd.error) &&
+            Boolean(blockNegInd.error),
+          "0 ir −5 atmesti"
         );
       } catch (err) {
         group("Kritinė vykdymo klaida");

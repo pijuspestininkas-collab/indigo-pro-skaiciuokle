@@ -4,6 +4,36 @@
   const VAT_RATE = 0.21;
   const MAX_DEFAULT_QTY = 1000;
 
+  const DEFAULT_TAB_SETTINGS = {
+    indigo: {
+      isPartner: false,
+      coeff: 1.0,
+      discountPct: 0,
+      partnerDiscountPct: 50,
+      costMode: "pct",
+      costPct: null,
+      costManual: null,
+    },
+    sirma: {
+      isPartner: false,
+      coeff: 1.0,
+      discountPct: 0,
+      partnerDiscountPct: 50,
+      costMode: "pct",
+      costPct: null,
+      costManual: null,
+    },
+    foil: {
+      isPartner: false,
+      coeff: 1.0,
+      discountPct: 0,
+      partnerDiscountPct: 50,
+      costMode: "pct",
+      costPct: 100,
+      costManual: null,
+    },
+  };
+
   const TABS = [
     {
       id: "indigo",
@@ -941,20 +971,35 @@
     return null;
   }
 
-  // ==================== INTERPOLATION & PRICING MATH ====================
+  // ==================== INTERPOLATION, LOW-QTY EXTRAPOLATION & PRICING MATH ====================
+
+  function unitPluralFromDenom(unitDenom) {
+    if (unitDenom === "A3 lapas") return "A3 lapų";
+    if (unitDenom === "lapas") return "lapų";
+    if (unitDenom === "lapelis") return "lapelių";
+    return "vnt.";
+  }
 
   function interpolateTier(tiers, rawQty, opts) {
     const isDecimal = Boolean(opts && opts.allowDecimal);
-    const val = isDecimal ? Number(String(rawQty).replace(",", ".")) : Math.round(Number(rawQty));
-    if (!Number.isFinite(val) || val <= 0) {
-      return {
-        error: isDecimal
-          ? "Įveskite teigiamą plotą (pvz., 2,5)."
-          : "Įveskite teigiamą sveiką tiražo skaičių.",
-      };
+    const allowLowExtrapolation = Boolean(opts && opts.allowLowExtrapolation);
+    const lowBadgeMode = (opts && opts.lowBadgeMode) || "foil";
+    const cleaned = String(rawQty == null ? "" : rawQty).trim().replace(",", ".");
+    const parsedNum = cleaned === "" ? NaN : Number(cleaned);
+
+    if (isDecimal) {
+      if (!Number.isFinite(parsedNum) || parsedNum <= 0) {
+        return { error: "Įveskite teigiamą plotą (pvz., 2,5)." };
+      }
+    } else {
+      if (!Number.isFinite(parsedNum) || parsedNum < 1) {
+        return { error: "Tiražas privalo būti ne mažesnis nei 1 vnt." };
+      }
     }
+
+    const val = isDecimal ? parsedNum : Math.round(parsedNum);
     if (!tiers || !tiers.length) {
-      return { error: "Nėra bazinių eilučių interpoliacijai." };
+      return { error: "Nėra bazinių eilučių skaičiavimui." };
     }
 
     const sorted = tiers.slice().sort((a, b) => a.volume - b.volume);
@@ -963,11 +1008,87 @@
 
     const minVol = sorted[0].volume;
     const maxVol = sorted[sorted.length - 1].volume;
+
+    // Low-quantity extrapolation below smallest real source point (1 <= q < minVol)
+    if (!isDecimal && allowLowExtrapolation && val >= 1 && val < minVol) {
+      const p1Tier = sorted[0];
+      const p2Tier = sorted.length >= 2 ? sorted[1] : null;
+      const q1 = p1Tier.volume;
+      const p1 = Number(p1Tier.basePrice);
+
+      let q2 = p2Tier ? p2Tier.volume : q1 * 2;
+      let p2 = p2Tier ? Number(p2Tier.basePrice) : p1 * 2;
+      let varUnit = q2 > q1 ? (p2 - p1) / (q2 - q1) : p1 / q1;
+      let fixed = p1 - varUnit * q1;
+      let clampedFixed = false;
+
+      if (!Number.isFinite(varUnit) || varUnit <= 0) {
+        // Fallback when P2 <= P1: keep strictly positive and strictly below P1
+        fixed = round2(p1 * 0.85);
+        varUnit = (p1 - fixed) / q1;
+        clampedFixed = true;
+      } else if (fixed < 0) {
+        // Safe lower bound when fixed setup < 0: proportional down from (Q1, P1)
+        fixed = 0;
+        varUnit = p1 / q1;
+        clampedFixed = true;
+      }
+
+      let basePrice = round2(fixed + varUnit * val);
+      if (basePrice <= 0) basePrice = 0.01;
+      if (p1 > 0.01 && basePrice >= p1) basePrice = round2(p1 - 0.01);
+
+      const badgeText =
+        lowBadgeMode === "indigo"
+          ? "Ekstrapoliuota (< min. tiražo)"
+          : "Ekstrapoliuota (< " + formatInt(minVol) + " vnt.)";
+
+      const result = {
+        key: "custom_" + val,
+        volume: val,
+        rawQty: val,
+        displayQtyLabel: formatInt(val) + " " + unitPluralFromDenom(p1Tier.unitDenom),
+        subQtyLabel: "Tikrinti su gamyba",
+        unitDenom: p1Tier.unitDenom || "vnt.",
+        basePrice,
+        sourceLabel: p1Tier.sourceLabel,
+        sourceFile: p1Tier.sourceFile,
+        url: p1Tier.url,
+        checkedAt: p1Tier.checkedAt,
+        interpolated: false,
+        extrapolated: true,
+        extrapolationBadge: badgeText,
+        extrapolationMeta: {
+          q1,
+          p1: round2(p1),
+          q2,
+          p2: round2(p2),
+          fixed: round2(fixed),
+          varUnit,
+          clampedFixed,
+          minVol,
+          q: val,
+        },
+      };
+
+      if (p1Tier.productionType) {
+        result.productionType = p1Tier.productionType;
+        result.leadTime = p1Tier.leadTime;
+        result.offsetFrom = p1Tier.offsetFrom;
+      }
+
+      return { exact: false, extrapolated: true, tier: result };
+    }
+
     if (val < minVol || val > maxVol) {
-      const minStr = isDecimal ? formatArea(minVol) + " m²" : formatInt(minVol);
+      const minStr = isDecimal
+        ? formatArea(minVol) + " m²"
+        : allowLowExtrapolation
+        ? "1"
+        : formatInt(minVol);
       const maxStr = isDecimal ? formatArea(maxVol) + " m²" : formatInt(maxVol);
       return {
-        error: "Įveskite tarpinę reikšmę nuo " + minStr + " iki " + maxStr + ".",
+        error: "Įveskite reikšmę nuo " + minStr + " iki " + maxStr + ".",
       };
     }
 
@@ -991,15 +1112,7 @@
       areaM2: isDecimal ? val : undefined,
       displayQtyLabel: isDecimal
         ? formatArea(val) + " m²"
-        : formatInt(val) +
-          " " +
-          (upper.unitDenom === "A3 lapas"
-            ? "A3 lapų"
-            : upper.unitDenom === "lapas"
-            ? "lapų"
-            : upper.unitDenom === "lapelis"
-            ? "lapelių"
-            : "vnt."),
+        : formatInt(val) + " " + unitPluralFromDenom(upper.unitDenom),
       subQtyLabel: "Tiesinė interpoliacija",
       unitDenom: upper.unitDenom || "vnt.",
       basePrice,
@@ -1008,6 +1121,7 @@
       url: upper.url || lower.url,
       checkedAt: upper.checkedAt || lower.checkedAt,
       interpolated: true,
+      extrapolated: false,
       interpolatedFrom: [lower.volume, upper.volume],
     };
 
@@ -1023,16 +1137,22 @@
       }
     }
 
-    return { exact: false, tier: result };
+    return { exact: false, extrapolated: false, tier: result };
   }
 
   function evaluatePricing(basePrice, volume, settings) {
-    const coeff = Math.max(0.1, Number(settings.coeff) || 1);
-    const isPartner = Boolean(settings.isPartner);
-    const discountPct = Math.max(0, Math.min(100, Number(settings.discountPct) || 0));
-    const costMode = settings.costMode === "manual" ? "manual" : "pct";
-    const costPct = Math.max(0, Math.min(200, Number(settings.costPct) ?? 100));
-    const costManual = Math.max(0, Number(settings.costManual) || 0);
+    const s = settings || {};
+    const coeff = Math.max(0.1, Number(s.coeff) || 1);
+    const isPartner = Boolean(s.isPartner);
+    const discountPct = Math.max(0, Math.min(100, Number(s.discountPct) || 0));
+    const costMode = s.costMode === "manual" ? "manual" : "pct";
+    const rawCostVal = costMode === "manual" ? s.costManual : s.costPct;
+    const hasCost =
+      rawCostVal !== null &&
+      rawCostVal !== undefined &&
+      rawCostVal !== "" &&
+      Number.isFinite(Number(rawCostVal)) &&
+      Number(rawCostVal) >= 0;
 
     const priceBeforeDiscount = round2(basePrice * coeff);
     const netPrice = round2(priceBeforeDiscount * (1 - discountPct / 100));
@@ -1041,12 +1161,23 @@
     const grossPrice = round2(netPrice + vatAmount);
     const unitNet = volume > 0 ? netPrice / volume : 0;
 
-    const cost = costMode === "manual" ? round2(costManual) : round2(basePrice * (costPct / 100));
-    const marginEur = round2(netPrice - cost);
-    const marginPct = netPrice > 0 ? round1((marginEur / netPrice) * 100) : cost > 0 ? -100 : 0;
+    let cost = null;
+    let marginEur = null;
+    let marginPct = null;
+    let isBelowCost = false;
+    let isLowMargin = false;
 
-    const isBelowCost = netPrice + 0.0001 < cost;
-    const isLowMargin = !isBelowCost && cost > 0 && marginPct > 0 && marginPct < 15;
+    if (hasCost) {
+      const parsedCost = Number(rawCostVal);
+      cost =
+        costMode === "manual"
+          ? round2(parsedCost)
+          : round2(basePrice * (Math.min(200, parsedCost) / 100));
+      marginEur = round2(netPrice - cost);
+      marginPct = netPrice > 0 ? round1((marginEur / netPrice) * 100) : cost > 0 ? -100 : 0;
+      isBelowCost = netPrice + 0.0001 < cost;
+      isLowMargin = !isBelowCost && cost > 0 && marginPct > 0 && marginPct < 15;
+    }
 
     return {
       basePrice: round2(basePrice),
@@ -1059,6 +1190,7 @@
       vatAmount,
       grossPrice,
       unitNet,
+      hasCost,
       cost,
       marginEur,
       marginPct,
@@ -1067,15 +1199,12 @@
     };
   }
 
-  function formatFormulaLine(pricing, baseLabel) {
+  function formatFormulaLine(pricing, baseLabel, extrapolationMeta) {
     const coeffStr = Number(pricing.coeff).toFixed(2).replace(".", ",");
     const discStr = String(pricing.discountPct).replace(".", ",");
     const discTag = pricing.isPartner ? "Partnerio nuolaida " + discStr + " %" : discStr + " %";
-    return (
-      (baseLabel || "Bazė") +
-      " (" +
-      formatEur(pricing.basePrice) +
-      ") × " +
+    const mainChain =
+      " × " +
       coeffStr +
       " × (1 − " +
       discTag +
@@ -1085,8 +1214,33 @@
       formatEur(pricing.vatAmount) +
       ") = " +
       formatEur(pricing.grossPrice) +
-      " su PVM"
-    );
+      " su PVM";
+
+    if (extrapolationMeta) {
+      const em = extrapolationMeta;
+      const varStr = formatUnitEur(em.varUnit);
+      return (
+        "Ekstrapoliacija iš Q1=" +
+        formatInt(em.q1) +
+        " (" +
+        formatEur(em.p1) +
+        ") ir Q2=" +
+        formatInt(em.q2) +
+        " (" +
+        formatEur(em.p2) +
+        "): paruošimas " +
+        formatEur(em.fixed) +
+        " + " +
+        varStr +
+        " × " +
+        formatInt(em.q) +
+        " = " +
+        formatEur(pricing.basePrice) +
+        mainChain
+      );
+    }
+
+    return (baseLabel || "Bazė") + " (" + formatEur(pricing.basePrice) + ")" + mainChain;
   }
 
   function formatInt(num) {
@@ -1122,11 +1276,7 @@
     if (ctx.specLines && ctx.specLines.length) {
       for (const s of ctx.specLines) lines.push(s);
     }
-    lines.push(
-      "Kiekis: " +
-        ctx.qtyDisplay +
-        (ctx.interpolated ? " (interpoliuotas kiekis)" : "")
-    );
+    lines.push("Kiekis: " + ctx.qtyDisplay);
     if (ctx.leadTime) {
       lines.push("Gamybos terminas: " + ctx.leadTime);
     }
@@ -1171,6 +1321,7 @@
   root.IndigoEngine = {
     VAT_RATE,
     MAX_DEFAULT_QTY,
+    DEFAULT_TAB_SETTINGS,
     TABS,
     FOIL_PRODUCTS,
     INDIGO_EXCEL_PRODUCTS,
