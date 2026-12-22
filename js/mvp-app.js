@@ -4,15 +4,21 @@
   const E = window.IndigoEngine;
 
   const STORAGE_KEYS = {
-    foil: "indigo_mvp2_settings_foil",
-    exact: "indigo_mvp2_settings_standard",
-    market: "indigo_mvp2_settings_market",
+    foil: "indigo_mvp2_settings_foil_v2",
+    exact: "indigo_mvp2_settings_exact_v2",
+    market: "indigo_mvp2_settings_market_v2",
   };
 
   const DEFAULT_SETTINGS = {
-    foil: { coeff: 1.0, discountPct: 0, costMode: "pct", costPct: 100, costManual: 0 },
-    exact: { coeff: 1.0, discountPct: 0, costMode: "pct", costPct: 55, costManual: 0 },
-    market: { coeff: 1.0, discountPct: 0, costMode: "pct", costPct: 55, costManual: 0 },
+    foil: { coeff: 1.0, isPartner: false, discountPct: 0, partnerDiscountPct: 20, costMode: "pct", costPct: 100, costManual: 0 },
+    exact: { coeff: 1.0, isPartner: false, discountPct: 0, partnerDiscountPct: 50, costMode: "pct", costPct: 55, costManual: 0 },
+    market: { coeff: 1.0, isPartner: false, discountPct: 0, partnerDiscountPct: 30, costMode: "pct", costPct: 55, costManual: 0 },
+  };
+
+  const UNIT_LABELS_UI = {
+    vnt: "vnt.",
+    lapai: "A3 lapai",
+    m2: "m²",
   };
 
   function loadSettings(bucket) {
@@ -30,12 +36,13 @@
   }
 
   const state = {
-    category: "all", // 'all' | 'print' | 'outdoor' | 'foil_ready'
+    category: "all",
     search: "",
     productId: "flyers",
-    layer: "standard", // 'standard' | 'uv3d' | 'foil'
+    layer: "standard",
     selectedVolume: 1000,
     shopsExpanded: false,
+    unitsByProduct: {},
     productConfigs: {
       flyers: { format: "A5", color: "4+4", folding: "none", tech: "digital", uvThickness: "61mic" },
       cards: { color: "4+4", lamination: "none", uv3d: "none", rounding: false, tech: "digital" },
@@ -73,6 +80,9 @@
   for (const fp of E.FOIL_PRODUCTS) {
     state.foilParamsBySlug[fp.slug] = { ...fp.defaults };
   }
+  for (const cp of E.CATALOG_PRODUCTS) {
+    state.unitsByProduct[cp.id] = cp.defaultUnit || "vnt";
+  }
 
   const dom = {
     headerConfidence: document.getElementById("headerConfidence"),
@@ -83,8 +93,10 @@
     configPanel: document.getElementById("configPanel"),
     internalBar: document.getElementById("internalBar"),
     coeffInput: document.getElementById("coeffInput"),
+    discountLabel: document.getElementById("discountLabel"),
     discountInput: document.getElementById("discountInput"),
     costInput: document.getElementById("costInput"),
+    formulaText: document.getElementById("formulaText"),
     gbbBox: document.getElementById("gbbBox"),
     gbbSub: document.getElementById("gbbSub"),
     gbbGrid: document.getElementById("gbbGrid"),
@@ -96,10 +108,12 @@
     customQtyForm: document.getElementById("customQtyForm"),
     customQtyInput: document.getElementById("customQtyInput"),
     customQtyErr: document.getElementById("customQtyErr"),
+    qtyColHead: document.getElementById("qtyColHead"),
     internalColHead: document.getElementById("internalColHead"),
     tierList: document.getElementById("tierList"),
     footerProdLine: document.getElementById("footerProdLine"),
     footerSpecLine: document.getElementById("footerSpecLine"),
+    footerNetLbl: document.getElementById("footerNetLbl"),
     footerNet: document.getElementById("footerNet"),
     footerVat: document.getElementById("footerVat"),
     footerGross: document.getElementById("footerGross"),
@@ -125,8 +139,16 @@
     return E.FOIL_PRODUCTS.find((p) => p.slug === slug) || E.FOIL_PRODUCTS[0];
   }
 
+  function getActiveUnit(prodMeta) {
+    if (state.layer === "foil") return "vnt";
+    const allowed = prodMeta.allowedUnits || ["vnt"];
+    const cur = state.unitsByProduct[prodMeta.id] || prodMeta.defaultUnit || allowed[0];
+    return allowed.includes(cur) ? cur : allowed[0];
+  }
+
   function currentContextKey() {
-    return state.productId + ":" + state.layer;
+    const prod = getProdMeta();
+    return state.productId + ":" + state.layer + ":" + getActiveUnit(prod);
   }
 
   function getCustomQtys() {
@@ -199,7 +221,12 @@
     dom.coeffInput.value = Number(s.coeff).toFixed(2);
     dom.discountInput.value = String(s.discountPct);
     dom.costInput.value = String(s.costMode === "manual" ? s.costManual : s.costPct);
+    dom.discountLabel.textContent = s.isPartner ? "Partnerio nuolaida (%)" : "Nuolaida (%)";
 
+    dom.internalBar.querySelectorAll("[data-partner-mode]").forEach((btn) => {
+      const wantPartner = btn.dataset.partnerMode === "partner";
+      btn.classList.toggle("is-active", wantPartner === Boolean(s.isPartner));
+    });
     dom.internalBar.querySelectorAll("[data-coeff]").forEach((btn) => {
       btn.classList.toggle("is-active", Math.abs(Number(btn.dataset.coeff) - Number(s.coeff)) < 0.001);
     });
@@ -254,26 +281,83 @@
       .join("");
   }
 
+  /**
+   * Synchronizes format & color into Foil params when switching into "+ Aukso folija".
+   */
+  function syncStandardIntoFoil(prodMeta) {
+    if (!prodMeta.foilSlug) return;
+    const cfg = state.productConfigs[prodMeta.id] || {};
+    const fp = state.foilParamsBySlug[prodMeta.foilSlug];
+    if (!fp) return;
+
+    if (prodMeta.id === "flyers") {
+      const fmtMap = { A6: "format-a6-pion", A5: "format-a5-pion", A4: "format-a4-pion", A3: "format-a3-pion" };
+      if (fmtMap[cfg.format]) fp.paperFormat = fmtMap[cfg.format];
+      fp.color = cfg.color === "4+0" ? "4-0" : "4-4";
+      fp.varnish = "none";
+    } else if (prodMeta.id === "cards") {
+      fp.color = cfg.color === "4+0" ? "4-0" : "4-4";
+      fp.varnish = "none";
+    }
+  }
+
+  function renderUnitSwitcherHtml(prodMeta, activeUnit, extraHint) {
+    const allowed = state.layer === "foil" ? ["vnt"] : prodMeta.allowedUnits || ["vnt"];
+    if (allowed.length <= 1) {
+      return (
+        '<div class="config-block"><div class="unit-switcher-row">' +
+        '<span class="block-title">Matavimo vienetas</span>' +
+        '<span class="mode-tag">' +
+        (UNIT_LABELS_UI[allowed[0]] || allowed[0]) +
+        (extraHint ? " · " + extraHint : "") +
+        "</span></div></div>"
+      );
+    }
+
+    return (
+      '<div class="config-block"><div class="unit-switcher-row">' +
+      '<div><span class="block-title">Matavimo vienetas</span>' +
+      (extraHint ? '<div class="block-hint" style="margin-top:2px;">' + extraHint + "</div>" : "") +
+      "</div>" +
+      '<div class="seg-toggle" role="radiogroup" aria-label="Matavimo vienetas">' +
+      allowed
+        .map(
+          (u) =>
+            '<button type="button" class="seg-btn' +
+            (u === activeUnit ? " is-active" : "") +
+            '" data-unit="' +
+            u +
+            '" role="radio" aria-checked="' +
+            (u === activeUnit) +
+            '">' +
+            (UNIT_LABELS_UI[u] || u) +
+            "</button>"
+        )
+        .join("") +
+      "</div></div></div>"
+    );
+  }
+
   function renderLayerSwitcherHtml(prodMeta) {
     if (!prodMeta.layers || prodMeta.layers.length <= 1) return "";
     const metaInfo = {
       standard: {
         name: "Standartinė spauda",
-        source: prodMeta.exactKey ? "Tikslus kainynas" : "Rinkos orientyras",
+        source: prodMeta.exactKey ? E.SOURCES.STANDARD_XLSX : E.SOURCES.INTERNAL_BENCHMARK,
       },
       uv3d: {
         name: "+ 3D UV lakas",
-        source: prodMeta.id === "cards" ? "Tikslus kainynas (44 mic)" : "Su A3 3D UV baze",
+        source: prodMeta.id === "cards" ? E.SOURCES.STANDARD_XLSX + " (44 mic)" : E.SOURCES.UV3D_XLS,
       },
       foil: {
         name: "+ Aukso folija",
-        source: "Folijos bazė (Chroma)",
+        source: E.SOURCES.CHROMA_PREFIX + " JSON",
       },
     };
 
     return (
       '<div class="config-block">' +
-      '<div class="block-head"><h2 class="block-title">Apdailos sluoksnis</h2><span class="block-hint">Perjungiama 1 paspaudimu</span></div>' +
+      '<div class="block-head"><h2 class="block-title">Apdailos sluoksnis</h2><span class="block-hint">Tikri kainynų šaltiniai</span></div>' +
       '<div class="layer-grid" role="radiogroup" aria-label="Apdailos sluoksnis">' +
       prodMeta.layers
         .map((ly) => {
@@ -292,8 +376,7 @@
             "</span>" +
             '<span class="layer-source">' +
             info.source +
-            "</span>" +
-            "</button>"
+            "</span></button>"
           );
         })
         .join("") +
@@ -318,14 +401,11 @@
             tid +
             '" role="radio" aria-checked="' +
             active +
-            '">' +
-            '<span class="opt-card-title">' +
+            '"><span class="opt-card-title">' +
             t.label +
-            "</span>" +
-            '<span class="opt-card-sub">' +
+            '</span><span class="opt-card-sub">' +
             t.leadTime +
-            "</span>" +
-            "</button>"
+            "</span></button>"
           );
         })
         .join("") +
@@ -333,18 +413,20 @@
     );
   }
 
-  function renderAreaControlsHtml(prodMeta, cfg) {
+  function renderAreaControlsHtml(prodMeta, cfg, activeUnit) {
     const w = Math.max(5, Number(cfg.widthCm) || prodMeta.defaultWidthCm || 100);
     const h = Math.max(5, Number(cfg.heightCm) || prodMeta.defaultHeightCm || 100);
     const areaM2 = (w * h) / 10000;
-    const needsWeld =
-      prodMeta.maxSeamlessWidthCm &&
-      Math.min(w, h) > prodMeta.maxSeamlessWidthCm;
+    const needsWeld = prodMeta.maxSeamlessWidthCm && Math.min(w, h) > prodMeta.maxSeamlessWidthCm;
 
     return (
       '<div class="config-block">' +
       '<div class="block-head"><h2 class="block-title">Matmenys ir plotas (m²)</h2><span class="block-hint">' +
-      (prodMeta.maxSeamlessWidthCm ? "Spaudos plotis iki 1,6 m be suvirinimo" : "Automatinis m² skaičiavimas") +
+      (activeUnit === "m2"
+        ? "Pasirinktas m² režimas — skaičiuojama pagal bendrą m² kiekį"
+        : prodMeta.maxSeamlessWidthCm
+        ? "Spaudos plotis iki 1,6 m be suvirinimo"
+        : "1 vnt. plotas pagal matmenis") +
       "</span></div>" +
       '<div class="area-presets">' +
       (prodMeta.areaPresets || [])
@@ -371,7 +453,7 @@
       '"></div>' +
       '<div class="area-total-pill">' +
       areaM2.toFixed(2).replace(".", ",") +
-      " m²</div>" +
+      " m² / vnt.</div>" +
       "</div>" +
       (needsWeld
         ? '<div class="tech-warn">Abu matmenys viršija 160 cm (1,6 m) — gamyboje reikalingas tento suvirinimas.</div>'
@@ -383,7 +465,7 @@
   function renderFoilConfigBlocks(prodMeta, foilMeta, foilDataset) {
     const activeParams = state.foilParamsBySlug[foilMeta.slug];
     const groups = E.getFoilOptionGroups(foilDataset, foilMeta.paramOrder, activeParams);
-    let html = renderLayerSwitcherHtml(prodMeta);
+    let html = renderLayerSwitcherHtml(prodMeta) + renderUnitSwitcherHtml(prodMeta, "vnt", "Chroma folijos JSON");
 
     for (const grp of groups) {
       const isFormat =
@@ -415,14 +497,11 @@
             (opt.disabled ? " disabled" : "") +
             ' role="radio" aria-checked="' +
             opt.active +
-            '">' +
-            '<div class="format-svg-box">' +
+            '"><div class="format-svg-box">' +
             buildFormatSvg(opt.value) +
-            "</div>" +
-            '<span class="format-name">' +
+            '</div><span class="format-name">' +
             fm.name +
-            "</span>" +
-            '<span class="format-dims">' +
+            '</span><span class="format-dims">' +
             fm.dims +
             "</span></button>";
         }
@@ -458,7 +537,11 @@
 
     html +=
       '<div class="config-block">' +
-      '<div class="block-head"><h2 class="block-title">Aukso folija</h2><span class="block-hint">Folijos bazė (Chroma)</span></div>' +
+      '<div class="block-head"><h2 class="block-title">Aukso folija</h2><span class="block-hint">' +
+      E.SOURCES.CHROMA_PREFIX +
+      " · " +
+      foilMeta.slug +
+      ".json</span></div>" +
       '<div class="fixed-spec-bar"><span>Selektyvi aukso folija</span><strong>1+0 (vienpusė)</strong></div>' +
       '<p class="tech-note">' +
       foilMeta.note +
@@ -470,7 +553,9 @@
   function renderUvThicknessBlockHtml(uvData, currentThickness, noteOverride) {
     return (
       '<div class="config-block">' +
-      '<div class="block-head"><h2 class="block-title">3D UV lako storis (A3 bazė)</h2><span class="block-hint">1+0 · iki 10 % ploto</span></div>' +
+      '<div class="block-head"><h2 class="block-title">3D UV lako storis</h2><span class="block-hint">' +
+      E.SOURCES.UV3D_XLS +
+      "</span></div>" +
       '<div class="option-grid" role="radiogroup" aria-label="3D UV lako storis">' +
       uvData.thicknesses
         .map((th) => {
@@ -497,14 +582,12 @@
     );
   }
 
-  /**
-   * Computes current product's tiers, config HTML, market context, and Good/Better/Best options.
-   */
   async function computeActiveProductView(changedFoilKey) {
     const prodMeta = getProdMeta(state.productId);
     if (!prodMeta.layers.includes(state.layer)) {
       state.layer = prodMeta.layers[0];
     }
+    const activeUnit = getActiveUnit(prodMeta);
 
     const [stdData, uvData, shopsData] = await Promise.all([
       fetchJson("standartine-spauda.json"),
@@ -515,19 +598,21 @@
     const cfg = state.productConfigs[prodMeta.id] || {};
     let foilDataset = null;
     if (prodMeta.foilSlug) {
-      // Load foil JSON when foil layer active OR for Good/Better/Best preview
       foilDataset = await fetchJson(prodMeta.foilSlug + ".json");
     }
 
     let tiers = [];
     let configHtml = "";
     let confidence = E.CONFIDENCE.MARKET;
+    let sourceFile = E.SOURCES.INTERNAL_BENCHMARK;
     let summaryParts = [];
     let specLines = [];
+    let sheetYield = 1; // >1 when activeUnit === "lapai" converts piece tiers into A3 sheet display
+    let displayUnitLabel = activeUnit === "m2" ? "m²" : activeUnit === "lapai" ? "lapų" : "vnt.";
     let marketCtx = { qty: state.selectedVolume, tech: cfg.tech || prodMeta.defaultTech, layer: state.layer };
     let headerMetaText = "";
 
-    // CASE 1: GOLD FOIL LAYER (any of the 7 foil-supported products)
+    // CASE 1: GOLD FOIL LAYER
     if (state.layer === "foil" && prodMeta.foilSlug && foilDataset) {
       const foilMeta = getFoilMeta(prodMeta.foilSlug);
       const rec = E.reconcileFoilSelection(
@@ -539,7 +624,9 @@
       state.foilParamsBySlug[foilMeta.slug] = rec.params;
       tiers = E.getFoilTiers(foilDataset, rec.item);
       confidence = E.CONFIDENCE.FOIL;
+      sourceFile = E.SOURCES.CHROMA_PREFIX + " · " + foilMeta.slug + ".json";
       state.activeBucket = "foil";
+      displayUnitLabel = "vnt.";
       configHtml = renderFoilConfigBlocks(prodMeta, foilMeta, foilDataset);
 
       summaryParts = foilMeta.paramOrder.map((k) => E.getValueLabel(k, rec.params[k]));
@@ -548,28 +635,31 @@
         (k) => (E.PARAM_LABELS[k] || k) + ": " + E.getValueLabel(k, rec.params[k])
       );
       specLines.push("Aukso folija: selektyvi 1+0 (vienpusė)");
+
+      const fmtCode = rec.params.paperFormat || rec.params.planoFormat || "";
+      const stdFmt =
+        fmtCode === "format-a3-pion" ? "A3"
+        : fmtCode === "format-a4-pion" ? "A4"
+        : fmtCode === "format-a5-pion" ? "A5"
+        : fmtCode === "format-a6-pion" ? "A6"
+        : "";
       marketCtx = {
-        ...marketCtx,
         layer: "foil",
-        sides: rec.params.color === "4-0" ? "4+0" : "4+4",
-        format:
-          rec.params.paperFormat === "format-a3-pion"
-            ? "A3"
-            : rec.params.paperFormat === "format-a4-pion"
-            ? "A4"
-            : rec.params.paperFormat === "format-a6-pion"
-            ? "A6"
-            : "A5",
+        format: stdFmt,
+        color: rec.params.color === "4-0" ? "4+0" : "4+4",
       };
-      headerMetaText = foilMeta.id + " · " + foilDataset.total_variants + " variantų · EUR be PVM";
+      headerMetaText = sourceFile + " (" + foilDataset.total_variants + " var.)";
     }
-    // CASE 2: STANDALONE 3D UV SERVICE (A3 exact price list)
+    // CASE 2: STANDALONE 3D UV SERVICE (A3 exact Excel)
     else if (prodMeta.id === "uv3d_service") {
       const comp = E.computeUv3dProduct(uvData, cfg.uvThickness || "61mic");
       tiers = comp.tiers;
       confidence = E.CONFIDENCE.EXACT;
+      sourceFile = E.SOURCES.UV3D_XLS;
       state.activeBucket = "exact";
+      displayUnitLabel = "lapų";
       configHtml =
+        renderUnitSwitcherHtml(prodMeta, "lapai", "A3 lakštai (1+0)") +
         renderUvThicknessBlockHtml(uvData, comp.thickness.id) +
         '<div class="config-block"><div class="fixed-spec-bar"><span>Formatas</span><strong>A3 lakštas · 1+0 (vienpusis)</strong></div></div>';
       summaryParts = comp.summaryParts;
@@ -578,10 +668,10 @@
         "Lako storis: " + comp.thickness.label,
         "Techninės sąlygos: " + comp.conditions,
       ];
-      marketCtx = { ...marketCtx, variantFactor: comp.thickness.prices[4] / 50 };
-      headerMetaText = "3D UV A3 kainynas · EUR be PVM";
+      marketCtx = { layer: "uv3d", format: "A3", color: "1+0" };
+      headerMetaText = E.SOURCES.UV3D_XLS + " · EUR be PVM";
     }
-    // CASE 3: BUSINESS CARDS (standard or +3D UV layer -> exact price list unless silkscreen)
+    // CASE 3: BUSINESS CARDS (exact 2025-02-26 Excel unless silkscreen)
     else if (prodMeta.id === "cards") {
       if (state.layer === "uv3d" && cfg.uv3d === "none") cfg.uv3d = "1+0";
       if (state.layer === "standard" && cfg.uv3d !== "none") cfg.uv3d = "none";
@@ -592,22 +682,21 @@
       Object.assign(cfg, rc);
 
       if (isSilk) {
-        tiers = E.computeMarketTiers(shopsData, prodMeta, {
-          sides: rc.color,
-          tech: "silkscreen",
-          layer: state.layer,
-        });
+        tiers = E.computeMarketTiers(shopsData, prodMeta, { sides: rc.color, tech: "silkscreen", unit: "vnt" });
         confidence = E.CONFIDENCE.MARKET;
+        sourceFile = E.SOURCES.INTERNAL_BENCHMARK;
         state.activeBucket = "market";
       } else {
         tiers = comp.tiers;
         confidence = E.CONFIDENCE.EXACT;
+        sourceFile = E.SOURCES.STANDARD_XLSX;
         state.activeBucket = "exact";
       }
 
       const prod = stdData.products.business_cards;
       configHtml =
         renderLayerSwitcherHtml(prodMeta) +
+        renderUnitSwitcherHtml(prodMeta, "vnt") +
         renderTechSelectorHtml(prodMeta, cfg.tech) +
         '<div class="config-block"><div class="fixed-spec-bar"><span>90 × 50 mm · 350 g kreidinis silk</span><strong>' +
         (isSilk ? "4–5 d. d." : comp.leadTime) +
@@ -686,34 +775,49 @@
       if (rc.lamination !== "none") specLines.push("Laminavimas: " + prod.addons.lamination[rc.lamination].label);
       if (rc.uv3d !== "none") specLines.push("3D UV lakas: " + prod.addons.uv3d[rc.uv3d].label);
       if (rc.rounding) specLines.push("Papildomai: Kampų apvalinimas");
-      marketCtx = { ...marketCtx, sides: rc.color, tech: cfg.tech, layer: state.layer };
-      headerMetaText = isSilk ? "Šilkografija · Rinkos orientyras" : "Vizitinių kainynas (2025-02-26) · EUR be PVM";
+      marketCtx = {
+        layer: state.layer,
+        format: "90x50",
+        color: rc.color,
+        tech: cfg.tech,
+        hasAddons: rc.lamination !== "none" || rc.uv3d !== "none" || rc.rounding,
+      };
+      headerMetaText = sourceFile + " · EUR be PVM";
     }
-    // CASE 4: FLYERS (exact 130 g table + optional 3D UV sheet add-on)
+    // CASE 4: FLYERS (exact 2025-02-26 Excel + optional 3D UV sheet add-on)
     else if (prodMeta.id === "flyers") {
       const comp = E.computeStandardProduct(stdData, "flyers", cfg);
       const rc = comp.resolvedConfig;
       Object.assign(cfg, rc);
 
+      sheetYield = activeUnit === "lapai" ? prodMeta.sheetYieldPerA3[rc.format] || 1 : 1;
+
       if (state.layer === "uv3d") {
         const perA3 = prodMeta.sheetYieldPerA3[rc.format] || 4;
+        sourceFile = E.SOURCES.STANDARD_XLSX + " + " + E.SOURCES.UV3D_XLS;
         tiers = comp.tiers.map((t) => ({
           ...t,
           basePrice: E.round2(t.basePrice + E.estimateUv3dAddonFromSheets(uvData, t.volume, perA3, cfg.uvThickness)),
           leadTime: "3–4 d. d.",
           confidence: E.CONFIDENCE.EXACT,
+          sourceFile,
           cheaperHint: null,
         }));
-        confidence = E.CONFIDENCE.EXACT;
-        state.activeBucket = "exact";
       } else {
+        sourceFile = E.SOURCES.STANDARD_XLSX;
         tiers = comp.tiers;
-        confidence = E.CONFIDENCE.EXACT;
-        state.activeBucket = "exact";
       }
+      confidence = E.CONFIDENCE.EXACT;
+      state.activeBucket = "exact";
 
+      const perA3Info = prodMeta.sheetYieldPerA3[rc.format] || 1;
       configHtml =
         renderLayerSwitcherHtml(prodMeta) +
+        renderUnitSwitcherHtml(
+          prodMeta,
+          activeUnit,
+          rc.format + ": " + perA3Info + " vnt. / 1 A3 lapas"
+        ) +
         '<div class="config-block"><div class="block-head"><h2 class="block-title">Formatas</h2><span class="block-hint">130 g kreidinis popierius</span></div>' +
         '<div class="format-grid">' +
         ["A6", "A5", "A4", "A3"]
@@ -783,7 +887,7 @@
           ? renderUvThicknessBlockHtml(
               uvData,
               cfg.uvThickness || "61mic",
-              "Pridedamas A3 3D UV lakavimas pagal tiražui reikalingą A3 lakštų kiekį."
+              "Pridedamas A3 3D UV lakavimas iš " + E.SOURCES.UV3D_XLS + " pagal reikalingą A3 lakštų kiekį."
             )
           : "");
 
@@ -796,23 +900,32 @@
         "Lenkimas: " + comp.summaryParts[3],
       ];
       if (state.layer === "uv3d") specLines.push("Apdaila: 3D UV lakas (" + (cfg.uvThickness || "61mic") + ", 1+0)");
-      marketCtx = { ...marketCtx, format: rc.format, sides: rc.color, folding: rc.folding, layer: state.layer };
-      headerMetaText = "Skrajučių kainynas (2025-02-26) · EUR be PVM";
+      marketCtx = { layer: state.layer, format: rc.format, color: rc.color, folding: rc.folding };
+      headerMetaText = sourceFile + " · EUR be PVM";
     }
-    // CASE 5: FOLDED FLYERS, LETTERHEADS, POSTERS & ALL OTHER CATALOG PRODUCTS (EXACT + MARKET)
+    // CASE 5: ALL OTHER CATALOG PRODUCTS
     else {
       const variants = prodMeta.variants || [];
-      const activeVar = variants.find((v) => v.id === cfg.variantId) || variants[0] || { id: "default", name: prodMeta.name, factor: 1.0 };
+      const activeVar =
+        variants.find((v) => v.id === cfg.variantId) ||
+        variants[0] || { id: "default", name: prodMeta.name, factor: 1.0 };
       cfg.variantId = activeVar.id;
 
-      const useArea = prodMeta.unitMode === "m2" || Boolean(activeVar.useArea);
+      const isAreaProduct = prodMeta.unitMode === "m2" || Boolean(activeVar.useArea) || activeUnit === "m2";
       const wCm = Math.max(5, Number(cfg.widthCm) || prodMeta.defaultWidthCm || 100);
       const hCm = Math.max(5, Number(cfg.heightCm) || prodMeta.defaultHeightCm || 100);
-      const areaM2 = useArea ? (wCm * hCm) / 10000 : 1.0;
+      const areaM2 = (wCm * hCm) / 10000;
 
-      // Check if an exact price-list table applies!
+      if (prodMeta.sheetYieldPerA3 && activeUnit === "lapai") {
+        sheetYield = prodMeta.sheetYieldPerA3[activeVar.id] || 2;
+      }
+
       if (prodMeta.id === "folded_flyers" && activeVar.id === "A4_4_4_folded") {
         const comp = E.computeStandardProduct(stdData, "flyers", { format: "A4", color: "4+4", folding: "1_2_folds" });
+        sourceFile =
+          state.layer === "uv3d"
+            ? E.SOURCES.STANDARD_XLSX + " + " + E.SOURCES.UV3D_XLS
+            : E.SOURCES.STANDARD_XLSX;
         tiers =
           state.layer === "uv3d"
             ? comp.tiers.map((t) => ({
@@ -820,60 +933,69 @@
                 basePrice: E.round2(t.basePrice + E.estimateUv3dAddonFromSheets(uvData, t.volume, 2, cfg.uvThickness)),
                 leadTime: "3–4 d. d.",
                 confidence: E.CONFIDENCE.EXACT,
+                sourceFile,
               }))
             : comp.tiers;
         confidence = E.CONFIDENCE.EXACT;
         state.activeBucket = "exact";
-        headerMetaText = "Lankstinukų A4 kainynas (2025-02-26) · EUR be PVM";
       } else if (prodMeta.id === "letterheads" && activeVar.id === "A4_90") {
         const comp = E.computeStandardProduct(stdData, "letterheads", {});
         tiers = comp.tiers;
         confidence = E.CONFIDENCE.EXACT;
+        sourceFile = E.SOURCES.STANDARD_XLSX;
         state.activeBucket = "exact";
-        headerMetaText = "Blankų A4 90 g kainynas (2025-02-26) · EUR be PVM";
-      } else if (prodMeta.id === "posters" && activeVar.id === "A3" && cfg.tech !== "wide_format") {
+      } else if (prodMeta.id === "posters" && activeVar.id === "A3" && activeUnit === "vnt" && cfg.tech !== "wide_format") {
         const comp = E.computeStandardProduct(stdData, "flyers", { format: "A3", color: "4+0", folding: "none" });
-        // Prepend small digital runs (1, 10, 50) marked as Market + exact 100–10000 marked as Exact
-        const smallTiers = [1, 10, 50].map((qty) => {
-          const bm = E.computeMarketBenchmark(shopsData, "posters", { qty, variantFactor: 1.0, tech: "digital" });
-          return {
-            volume: qty,
-            basePrice: bm.median,
-            productionType: "Skaitmeninė",
-            leadTime: "1–2 d. d.",
-            confidence: E.CONFIDENCE.MARKET,
-            interpolated: false,
-          };
-        });
+        const smallTiers = [1, 10, 50].map((qty) => ({
+          volume: qty,
+          basePrice: E.estimateInternalCatalogPrice("posters", { qty, variantFactor: 1.0, tech: "digital", unit: "vnt" }),
+          productionType: "Skaitmeninė",
+          leadTime: "1–2 d. d.",
+          confidence: E.CONFIDENCE.MARKET,
+          sourceFile: E.SOURCES.INTERNAL_BENCHMARK,
+          interpolated: false,
+        }));
         tiers = smallTiers.concat(comp.tiers);
         confidence = E.CONFIDENCE.EXACT;
+        sourceFile = E.SOURCES.STANDARD_XLSX;
         state.activeBucket = "exact";
-        headerMetaText = "Plakatai A3 (100+ tikslus kainynas, 1–50 orientyras)";
       } else {
-        marketCtx = {
+        const calcCtx = {
           variantFactor: activeVar.factor || 1.0,
           sides: cfg.color || "4+4",
           tech: cfg.tech || prodMeta.defaultTech,
           pages: cfg.pages || prodMeta.defaultPages || 16,
           areaM2,
-          useArea,
-          layer: state.layer,
+          useArea: isAreaProduct,
+          unit: activeUnit,
         };
-        tiers = E.computeMarketTiers(shopsData, prodMeta, marketCtx);
+        tiers = E.computeMarketTiers(shopsData, prodMeta, calcCtx);
         if (state.layer === "uv3d") {
           tiers = tiers.map((t) => ({
             ...t,
             basePrice: E.round2(t.basePrice + E.estimateUv3dAddonFromSheets(uvData, t.volume, 4, cfg.uvThickness)),
             leadTime: "3–4 d. d.",
+            sourceFile: E.SOURCES.INTERNAL_BENCHMARK + " + " + E.SOURCES.UV3D_XLS,
           }));
         }
         confidence = E.CONFIDENCE.MARKET;
+        sourceFile = E.SOURCES.INTERNAL_BENCHMARK;
         state.activeBucket = "market";
-        headerMetaText = "Rinkos orientyras (14 LT spaustuvių mediana) · EUR be PVM";
       }
 
-      // Build configurator HTML
-      configHtml = renderLayerSwitcherHtml(prodMeta) + renderTechSelectorHtml(prodMeta, cfg.tech || prodMeta.defaultTech);
+      const unitHint =
+        activeUnit === "lapai"
+          ? sheetYield + " vnt. / 1 A3 lapas"
+          : activeUnit === "m2"
+          ? "Skaičiavimas pagal bendrą m²"
+          : isAreaProduct
+          ? "1 vnt. = " + areaM2.toFixed(2).replace(".", ",") + " m²"
+          : "";
+
+      configHtml =
+        renderLayerSwitcherHtml(prodMeta) +
+        renderUnitSwitcherHtml(prodMeta, activeUnit, unitHint) +
+        renderTechSelectorHtml(prodMeta, cfg.tech || prodMeta.defaultTech);
 
       if (variants.length) {
         configHtml +=
@@ -922,41 +1044,49 @@
           "</div></div>";
       }
 
-      if (useArea) {
-        configHtml += renderAreaControlsHtml(prodMeta, cfg);
+      if (isAreaProduct) {
+        configHtml += renderAreaControlsHtml(prodMeta, cfg, activeUnit);
       }
 
       if (state.layer === "uv3d") {
         configHtml += renderUvThicknessBlockHtml(
           uvData,
           cfg.uvThickness || "61mic",
-          "Pridedamas A3 3D UV lakavimas pagal tiražo A3 lakštų kiekį."
+          "Pridedamas A3 3D UV lakavimas iš " + E.SOURCES.UV3D_XLS + "."
         );
       }
 
       summaryParts = [activeVar.name];
       if (prodMeta.hasPages) summaryParts.push((cfg.pages || prodMeta.defaultPages) + " psl.");
-      if (useArea) summaryParts.push(wCm + " × " + hCm + " cm (" + areaM2.toFixed(2).replace(".", ",") + " m²)");
+      if (isAreaProduct && activeUnit === "vnt") {
+        summaryParts.push(wCm + " × " + hCm + " cm (" + areaM2.toFixed(2).replace(".", ",") + " m²/vnt.)");
+      } else if (activeUnit === "m2") {
+        summaryParts.push("Skaičiuojama pagal m²");
+      }
       if (state.layer === "uv3d") summaryParts.push("3D UV " + (cfg.uvThickness || "61mic"));
 
       specLines = ["Variantas: " + activeVar.name];
       if (prodMeta.hasPages) specLines.push("Apimtis: " + (cfg.pages || prodMeta.defaultPages) + " psl.");
-      if (useArea) specLines.push("Matmenys: " + wCm + " × " + hCm + " cm (" + areaM2.toFixed(2).replace(".", ",") + " m²)");
+      if (isAreaProduct && activeUnit === "vnt") {
+        specLines.push("Matmenys: " + wCm + " × " + hCm + " cm (" + areaM2.toFixed(2).replace(".", ",") + " m² / vnt.)");
+      }
       if (state.layer === "uv3d") specLines.push("Apdaila: 3D UV lakas (" + (cfg.uvThickness || "61mic") + ", 1+0)");
 
       marketCtx = {
-        variantFactor: activeVar.factor || 1.0,
-        sides: cfg.color || "4+4",
-        tech: cfg.tech || prodMeta.defaultTech,
-        pages: cfg.pages || prodMeta.defaultPages || 16,
-        areaM2,
-        useArea,
         layer: state.layer,
+        format: prodMeta.id === "posters" ? activeVar.id : activeVar.id,
+        color: prodMeta.id === "posters" ? "4+0" : cfg.color || "4+4",
+        tech: cfg.tech || prodMeta.defaultTech,
+        useArea: isAreaProduct,
       };
+      headerMetaText = sourceFile + " · EUR be PVM";
     }
 
     return {
       prodMeta,
+      activeUnit,
+      displayUnitLabel,
+      sheetYield,
       stdData,
       uvData,
       shopsData,
@@ -964,6 +1094,7 @@
       tiers,
       configHtml,
       confidence,
+      sourceFile,
       summaryParts,
       specLines,
       marketCtx,
@@ -972,7 +1103,8 @@
   }
 
   /**
-   * Builds Good / Better / Best comparison strip for the active volume.
+   * STRICT Same-Format & Same-Quantity Good / Better / Best Comparison.
+   * Explicitly states exact spec differences (e.g. "A3 · 4+0 · 130 g" vs "A3 · 4+4 · 250 g Soft Skin").
    */
   function renderGoodBetterBest(view, activeTier) {
     const prod = view.prodMeta;
@@ -985,126 +1117,189 @@
     const cfg = state.productConfigs[prod.id] || {};
     const cards = [];
 
-    // 1) GOOD (Standartas)
-    let stdBase = null;
-    let stdQty = qty;
-    let stdConf = E.CONFIDENCE.MARKET;
-    if (prod.id === "flyers") {
-      const comp = E.computeStandardProduct(view.stdData, "flyers", cfg);
-      const t = E.interpolateTier(comp.tiers, Math.max(100, Math.min(10000, qty)));
-      if (t.tier) { stdBase = t.tier.basePrice; stdQty = t.tier.volume; stdConf = E.CONFIDENCE.EXACT; }
-    } else if (prod.id === "cards") {
-      const comp = E.computeStandardProduct(view.stdData, "business_cards", { ...cfg, uv3d: "none" });
-      const t = E.interpolateTier(comp.tiers, Math.max(100, Math.min(1000, qty)));
-      if (t.tier) { stdBase = t.tier.basePrice; stdQty = t.tier.volume; stdConf = E.CONFIDENCE.EXACT; }
-    } else if (prod.id === "folded_flyers") {
-      const comp = E.computeStandardProduct(view.stdData, "flyers", { format: "A4", color: "4+4", folding: "1_2_folds" });
-      const t = E.interpolateTier(comp.tiers, Math.max(100, Math.min(10000, qty)));
-      if (t.tier) { stdBase = t.tier.basePrice; stdQty = t.tier.volume; stdConf = E.CONFIDENCE.EXACT; }
-    } else {
-      const bm = E.computeMarketBenchmark(view.shopsData, prod.id, { ...view.marketCtx, qty, layer: "standard" });
-      stdBase = bm.median;
+    // Determine the unified comparison format & color from whichever layer is currently active!
+    let cmpFormat = cfg.format || "A5";
+    let cmpColor = cfg.color || "4+4";
+    if (prod.id === "flyers" && state.layer === "foil") {
+      const fp = state.foilParamsBySlug[prod.foilSlug] || {};
+      const mapRev = {
+        "format-a6-pion": "A6",
+        "format-a5-pion": "A5",
+        "format-a4-pion": "A4",
+        "format-a3-pion": "A3",
+      };
+      cmpFormat = mapRev[fp.paperFormat] || null; // null for A7, DL, 198x210 -> not in 2025-02-26 xlsx!
+      cmpColor = fp.color === "4-0" ? "4+0" : "4+4";
+    } else if (prod.id === "cards" && state.layer === "foil") {
+      const fp = state.foilParamsBySlug[prod.foilSlug] || {};
+      cmpColor = fp.color === "4-0" ? "4+0" : "4+4";
     }
 
-    const stdBucket = stdConf.id === "exact" ? "exact" : "market";
-    const stdEval = stdBase != null ? E.evaluatePricing(stdBase, stdQty, state.settingsByBucket[stdBucket]) : null;
-    if (stdEval) {
-      cards.push({
-        tierLabel: "Good",
-        layer: "standard",
-        name: "Standartas",
-        price: stdEval.netPrice,
-        qty: stdQty,
-        meta: stdConf.label,
+    // 1) GOOD (Standartas)
+    let stdEval = null;
+    let stdSpecLabel = "";
+    let stdUnavailableReason = null;
+
+    if (prod.id === "flyers") {
+      if (!cmpFormat) {
+        const fp = state.foilParamsBySlug[prod.foilSlug] || {};
+        const fm = E.FORMAT_META[fp.paperFormat];
+        stdUnavailableReason =
+          "Formato " + (fm ? fm.name : "") + " kainyne " + E.SOURCES.STANDARD_XLSX + " nėra";
+      } else {
+        const comp = E.computeStandardProduct(view.stdData, "flyers", {
+          format: cmpFormat,
+          color: cmpColor,
+          folding: "none",
+        });
+        const actualColor = comp.resolvedConfig.color; // e.g., A3 only has 4+0 in 2025-02-26!
+        const res = E.interpolateTier(comp.tiers, qty);
+        if (!res.error && res.tier) {
+          stdEval = E.evaluatePricing(res.tier.basePrice, qty, state.settingsByBucket.exact);
+          stdSpecLabel = cmpFormat + " · " + actualColor + " · 130 g (" + E.SOURCES.STANDARD_XLSX + ")";
+        } else {
+          stdUnavailableReason = cmpFormat + " galimas 100–10 000 vnt. (kainynas 2025 02 26)";
+        }
+      }
+    } else if (prod.id === "cards") {
+      const comp = E.computeStandardProduct(view.stdData, "business_cards", {
+        color: cmpColor,
+        lamination: cfg.lamination || "none",
+        uv3d: "none",
+        rounding: Boolean(cfg.rounding),
       });
+      const res = E.interpolateTier(comp.tiers, qty);
+      if (!res.error && res.tier) {
+        stdEval = E.evaluatePricing(res.tier.basePrice, qty, state.settingsByBucket.exact);
+        stdSpecLabel = "90×50 · " + cmpColor + " · 350 g silk (" + E.SOURCES.STANDARD_XLSX + ")";
+      } else {
+        stdUnavailableReason = "Kainyne 100–1 000 vnt.";
+      }
+    } else if (prod.id === "folded_flyers") {
+      const comp = E.computeStandardProduct(view.stdData, "flyers", {
+        format: "A4",
+        color: "4+4",
+        folding: "1_2_folds",
+      });
+      const res = E.interpolateTier(comp.tiers, qty);
+      if (!res.error && res.tier) {
+        stdEval = E.evaluatePricing(res.tier.basePrice, qty, state.settingsByBucket.exact);
+        stdSpecLabel = "A4 · 4+4 · 1–2 lenk. 130 g (" + E.SOURCES.STANDARD_XLSX + ")";
+      } else {
+        stdUnavailableReason = "A4 lankstinukai kainyne 100–10 000 vnt.";
+      }
+    } else {
+      const est = E.estimateInternalCatalogPrice(prod.id, { ...view.marketCtx, qty, unit: "vnt" });
+      stdEval = E.evaluatePricing(est, qty, state.settingsByBucket.market);
+      stdSpecLabel = E.SOURCES.INTERNAL_BENCHMARK;
     }
+
+    cards.push({
+      tierLabel: "Good",
+      layer: "standard",
+      name: "Standartas",
+      price: stdEval ? stdEval.netPrice : null,
+      spec: stdSpecLabel || stdUnavailableReason,
+      meta: stdEval ? E.formatUnitEur(stdEval.unitNet) + " / vnt." : "Nepalyginama",
+      disabled: !stdEval,
+    });
 
     // 2) BETTER (+ 3D UV)
     if (prod.layers.includes("uv3d")) {
-      let uvBase = null;
-      let uvQty = stdQty;
-      let uvMeta = "Su 3D UV laku";
+      let uvEval = null;
+      let uvSpec = "";
       if (prod.id === "cards") {
         const comp = E.computeStandardProduct(view.stdData, "business_cards", {
-          ...cfg,
+          color: cmpColor,
+          lamination: cfg.lamination || "none",
           uv3d: cfg.uv3d && cfg.uv3d !== "none" ? cfg.uv3d : "1+0",
+          rounding: Boolean(cfg.rounding),
         });
-        const t = E.interpolateTier(comp.tiers, Math.max(100, Math.min(1000, qty)));
-        if (t.tier) { uvBase = t.tier.basePrice; uvQty = t.tier.volume; uvMeta = "Tikslus (44 mic)"; }
-      } else if (stdBase != null) {
-        const perA3 = (prod.sheetYieldPerA3 && prod.sheetYieldPerA3[cfg.format]) || 4;
-        uvBase = E.round2(stdBase + E.estimateUv3dAddonFromSheets(view.uvData, stdQty, perA3, cfg.uvThickness || "61mic"));
-        uvMeta = "A3 3D UV " + (cfg.uvThickness || "61mic");
+        const res = E.interpolateTier(comp.tiers, qty);
+        if (!res.error && res.tier) {
+          uvEval = E.evaluatePricing(res.tier.basePrice, qty, state.settingsByBucket.exact);
+          uvSpec = "90×50 · " + cmpColor + " · 3D UV 44 mic (" + E.SOURCES.STANDARD_XLSX + ")";
+        }
+      } else if (stdEval && cmpFormat) {
+        const perA3 = (prod.sheetYieldPerA3 && prod.sheetYieldPerA3[cmpFormat]) || 4;
+        const add = E.estimateUv3dAddonFromSheets(view.uvData, qty, perA3, cfg.uvThickness || "61mic");
+        const uvBase = E.round2(stdEval.basePrice + add);
+        uvEval = E.evaluatePricing(uvBase, qty, state.settingsByBucket.exact);
+        uvSpec = cmpFormat + " + A3 3D UV " + (cfg.uvThickness || "61mic") + " (" + E.SOURCES.UV3D_XLS + ")";
       }
-      if (uvBase != null) {
-        const uvEval = E.evaluatePricing(uvBase, uvQty, state.settingsByBucket[stdBucket]);
-        const delta = stdEval ? E.round2(uvEval.netPrice - stdEval.netPrice) : 0;
-        cards.push({
-          tierLabel: "Better",
-          layer: "uv3d",
-          name: "+ 3D UV lakas",
-          price: uvEval.netPrice,
-          qty: uvQty,
-          meta: (delta > 0 ? "+" + E.formatEur(delta) + " · " : "") + uvMeta,
-        });
-      }
+      const delta = uvEval && stdEval ? E.round2(uvEval.netPrice - stdEval.netPrice) : null;
+      cards.push({
+        tierLabel: "Better",
+        layer: "uv3d",
+        name: "+ 3D UV lakas",
+        price: uvEval ? uvEval.netPrice : null,
+        spec: uvSpec || "Šiam formatui / tiražui nėra 3D UV bazės",
+        meta:
+          uvEval
+            ? (delta != null && delta > 0 ? "+" + E.formatEur(delta) + " · " : "") + E.formatUnitEur(uvEval.unitNet) + " / vnt."
+            : "Nepalyginama",
+        disabled: !uvEval,
+      });
     }
 
-    // 3) BEST (+ Aukso folija)
+    // 3) BEST (+ Aukso folija — direct real Chroma JSON lookup for SAME format & SAME qty!)
     if (prod.foilSlug && view.foilDataset) {
       const foilMeta = getFoilMeta(prod.foilSlug);
-      const previewParams = { ...state.foilParamsBySlug[foilMeta.slug] };
+      const targetFoilParams = { ...state.foilParamsBySlug[foilMeta.slug] };
       if (state.layer !== "foil") {
-        // Align Good/Better/Best foil preview format & color to active standard spec for apples-to-apples comparison
-        if (prod.id === "flyers") {
+        if (prod.id === "flyers" && cmpFormat) {
           const fmtMap = { A6: "format-a6-pion", A5: "format-a5-pion", A4: "format-a4-pion", A3: "format-a3-pion" };
-          if (fmtMap[cfg.format]) previewParams.paperFormat = fmtMap[cfg.format];
-          previewParams.color = cfg.color === "4+0" ? "4-0" : "4-4";
-          previewParams.varnish = "none";
+          targetFoilParams.paperFormat = fmtMap[cmpFormat];
+          targetFoilParams.color = cmpColor === "4+0" ? "4-0" : "4-4";
+          targetFoilParams.varnish = "none";
         } else if (prod.id === "cards") {
-          previewParams.color = cfg.color === "4+0" ? "4-0" : "4-4";
-          previewParams.varnish = "none";
+          targetFoilParams.color = cmpColor === "4+0" ? "4-0" : "4-4";
+          targetFoilParams.varnish = "none";
         }
       }
-      const rec = E.reconcileFoilSelection(
-        view.foilDataset,
-        foilMeta.paramOrder,
-        previewParams
-      );
+      const rec = E.reconcileFoilSelection(view.foilDataset, foilMeta.paramOrder, targetFoilParams);
       const fTiers = E.getFoilTiers(view.foilDataset, rec.item);
-      if (fTiers.length) {
-        const minF = fTiers[0].volume;
-        const maxF = fTiers[fTiers.length - 1].volume;
-        const clampedQty = Math.max(minF, Math.min(maxF, qty));
-        const ft = E.interpolateTier(fTiers, clampedQty);
-        if (ft.tier) {
-          const foilEval = E.evaluatePricing(ft.tier.basePrice, clampedQty, state.settingsByBucket.foil);
-          const delta = stdEval && clampedQty === stdQty ? E.round2(foilEval.netPrice - stdEval.netPrice) : null;
-          cards.push({
-            tierLabel: "Best",
-            layer: "foil",
-            name: "+ Aukso folija",
-            price: foilEval.netPrice,
-            qty: clampedQty,
-            meta:
-              clampedQty !== qty
-                ? "prie " + E.formatInt(clampedQty) + " vnt."
-                : delta != null && delta > 0
-                ? "+" + E.formatEur(delta) + " · Soft Skin"
-                : "Folijos bazė",
-          });
-        }
+      const res = E.interpolateTier(fTiers, qty);
+      let foilEval = null;
+      let foilSpec = "";
+      if (!res.error && res.tier) {
+        foilEval = E.evaluatePricing(res.tier.basePrice, qty, state.settingsByBucket.foil);
+        const fFmt =
+          E.FORMAT_META[rec.params.paperFormat || rec.params.paperFormatFolded || rec.params.planoFormat || rec.params.folderFormat];
+        foilSpec =
+          (fFmt ? fFmt.name + " · " : "") +
+          (rec.params.color ? rec.params.color.replace("-", "+") + " · " : "") +
+          E.getValueLabel("paperWeight", rec.params.paperWeight) +
+          " · " +
+          E.getValueLabel("foil", rec.params.foil) +
+          (rec.params.varnish && rec.params.varnish !== "none" ? " + " + E.getValueLabel("varnish", rec.params.varnish) : "") +
+          " (" +
+          E.SOURCES.CHROMA_PREFIX +
+          ")";
+      } else {
+        const minF = fTiers.length ? fTiers[0].volume : 50;
+        const maxF = fTiers.length ? fTiers[fTiers.length - 1].volume : 20000;
+        foilSpec = "Folijos JSON bazė: " + E.formatInt(minF) + "–" + E.formatInt(maxF) + " vnt.";
       }
-    }
-
-    if (cards.length < 2) {
-      dom.gbbBox.classList.add("is-hidden");
-      return;
+      const delta = foilEval && stdEval ? E.round2(foilEval.netPrice - stdEval.netPrice) : null;
+      cards.push({
+        tierLabel: "Best",
+        layer: "foil",
+        name: "+ Aukso folija",
+        price: foilEval ? foilEval.netPrice : null,
+        spec: foilSpec,
+        meta:
+          foilEval
+            ? (delta != null && delta > 0 ? "+" + E.formatEur(delta) + " · " : "") + E.formatUnitEur(foilEval.unitNet) + " / vnt."
+            : "Kitas tiražo rėžis",
+        disabled: false, // clicking still lets manager switch into Foil layer cleanly
+      });
     }
 
     dom.gbbBox.classList.remove("is-hidden");
-    dom.gbbSub.textContent = "Prie " + E.formatInt(qty) + " " + prod.unitLabel + " (EUR be PVM)";
-    dom.gbbGrid.style.gridTemplateColumns = "repeat(" + cards.length + ", minmax(0, 1fr))";
+    dom.gbbSub.textContent =
+      "Tas pats kiekis: " + E.formatInt(qty) + " vnt. (EUR be PVM)";
+    dom.gbbGrid.className = "gbb-grid" + (cards.length === 2 ? " cols-2" : "");
     dom.gbbGrid.innerHTML = cards
       .map((c) => {
         const active = c.layer === state.layer;
@@ -1113,7 +1308,9 @@
           (active ? " is-active" : "") +
           '" data-layer="' +
           c.layer +
-          '">' +
+          '"' +
+          (c.disabled ? " disabled" : "") +
+          ">" +
           '<span class="gbb-tier-lbl">' +
           c.tierLabel +
           "</span>" +
@@ -1121,7 +1318,10 @@
           c.name +
           "</span>" +
           '<span class="gbb-price">' +
-          E.formatEur(c.price) +
+          (c.price != null ? E.formatEur(c.price) : "—") +
+          "</span>" +
+          '<span class="gbb-spec">' +
+          c.spec +
           "</span>" +
           '<span class="gbb-meta">' +
           c.meta +
@@ -1139,56 +1339,81 @@
       activePricing.netPrice
     );
 
-    dom.marketStats.innerHTML =
-      '<span class="market-stat"><span class="market-stat-lbl">K_min</span><span class="market-stat-val">' +
-      E.formatEur(bm.min) +
-      "</span></span>" +
-      '<span class="market-stat"><span class="market-stat-lbl">K_vid</span><span class="market-stat-val">' +
-      E.formatEur(bm.avg) +
-      "</span></span>" +
-      '<span class="market-stat"><span class="market-stat-lbl">K_med</span><span class="market-stat-val">' +
-      E.formatEur(bm.median) +
-      "</span></span>" +
-      '<span class="market-stat"><span class="market-stat-lbl">K_max</span><span class="market-stat-val">' +
-      E.formatEur(bm.max) +
-      "</span></span>";
-
-    dom.marketPos.textContent = bm.positionLabel;
-    dom.marketPos.classList.toggle("is-good", bm.positionVsMedianPct <= -5);
-    dom.marketPos.classList.toggle("is-high", bm.positionVsMedianPct >= 5);
+    if (bm.hasData) {
+      dom.marketStats.innerHTML =
+        '<span class="market-stat"><span class="market-stat-lbl">K_min</span><span class="market-stat-val">' +
+        E.formatEur(bm.min) +
+        "</span></span>" +
+        '<span class="market-stat"><span class="market-stat-lbl">K_vid</span><span class="market-stat-val">' +
+        E.formatEur(bm.avg) +
+        "</span></span>" +
+        '<span class="market-stat"><span class="market-stat-lbl">K_med</span><span class="market-stat-val">' +
+        E.formatEur(bm.median) +
+        "</span></span>" +
+        '<span class="market-stat"><span class="market-stat-lbl">K_max</span><span class="market-stat-val">' +
+        E.formatEur(bm.max) +
+        "</span></span>";
+      dom.marketPos.textContent = bm.positionLabel + " (" + bm.verifiedCount + " patv.)";
+      dom.marketPos.classList.toggle("is-good", bm.positionVsMedianPct <= -5);
+      dom.marketPos.classList.toggle("is-high", bm.positionVsMedianPct >= 5);
+    } else {
+      dom.marketStats.innerHTML =
+        '<span class="market-empty-msg">Patvirtintų konkurentų kainų šiai specifikacijai nėra (0/' +
+        bm.externalCount +
+        " konk.)</span>";
+      dom.marketPos.textContent = "Be sintetinių skaičių";
+      dom.marketPos.classList.remove("is-good", "is-high");
+    }
 
     dom.btnToggleShops.textContent =
-      bm.totalCount + " spaustuvių (" + bm.externalCount + " konk.)" + (state.shopsExpanded ? " ▲" : " ▼");
+      bm.totalCount +
+      " spaustuvių (" +
+      bm.verifiedCount +
+      " patv.)" +
+      (state.shopsExpanded ? " ▲" : " ▼");
     dom.btnToggleShops.setAttribute("aria-expanded", String(state.shopsExpanded));
     dom.marketShopsWrap.classList.toggle("is-hidden", !state.shopsExpanded);
 
     dom.marketShopsBody.innerHTML = bm.shopRows
-      .map(
-        (s) =>
+      .map((s) => {
+        const statusCell =
+          s.status === "verified"
+            ? '<span class="shop-verified-badge">Patvirtinta (be PVM)</span>' +
+              (s.note ? '<span class="shop-domain">' + s.note + "</span>" : "")
+            : s.status === "self"
+            ? '<span class="self-tag">SAVAS</span><span class="shop-domain">Neįtraukta į vidurkį</span>'
+            : '<span class="shop-nodata">Nėra duomenų / tik užklausa</span>' +
+              (s.note ? '<span class="shop-domain">' + s.note + "</span>" : "");
+
+        const priceCell =
+          s.price != null
+            ? E.formatEur(s.price)
+            : '<span class="shop-nodata">—</span>';
+
+        return (
           '<tr class="' +
           (s.isSelf ? "is-self-row" : "") +
           '">' +
           "<td>" +
           s.name +
-          (s.isSelf ? '<span class="self-tag">SAVAS</span>' : "") +
           '<span class="shop-domain">' +
           s.domain +
           " · " +
           s.city +
+          " · " +
+          s.segment +
           "</span></td>" +
           "<td>" +
-          s.segment +
+          statusCell +
           "</td>" +
-          '<td><span class="mode-tag">' +
-          (s.pricingMode === "exact" ? "Tiksli (exact)" : "Pagal užklausą") +
-          "</span></td>" +
           '<td class="num">' +
           s.lastChecked +
           "</td>" +
           '<td class="align-right">' +
-          E.formatEur(s.price) +
+          priceCell +
           "</td></tr>"
-      )
+        );
+      })
       .join("");
   }
 
@@ -1212,7 +1437,22 @@
         : allTiers[Math.min(2, allTiers.length - 1)]?.volume || allTiers[0]?.volume;
     }
 
-    const unitSuffix = view.prodMeta.unitLabel === "lapų" ? "lap." : "vnt.";
+    const isSheetDisplay = view.activeUnit === "lapai" && view.prodMeta.id !== "uv3d_service" && view.sheetYield > 1;
+    const unitSuffix =
+      view.activeUnit === "m2"
+        ? "m²"
+        : view.activeUnit === "lapai"
+        ? "lap."
+        : "vnt.";
+
+    dom.qtyColHead.textContent =
+      view.activeUnit === "m2" ? "Plotas (m²)" : view.activeUnit === "lapai" ? "Lapai (A3)" : "Tiražas";
+    dom.customQtyInput.placeholder =
+      view.activeUnit === "m2"
+        ? "Nuosavas plotas m² (pvz., 7)"
+        : view.activeUnit === "lapai"
+        ? "Nuosavas A3 lapų kiekis (pvz., 150)"
+        : "Nuosavas tiražas vnt. (pvz., 750)";
 
     dom.tierList.innerHTML = allTiers
       .map((tier) => {
@@ -1224,7 +1464,11 @@
           ? "margin-ok"
           : "margin-neutral";
 
+        const displayQty = isSheetDisplay ? Math.ceil(tier.volume / view.sheetYield) : tier.volume;
+        const displayUnitNet = displayQty > 0 ? pr.netPrice / displayQty : pr.unitNet;
+
         const conf = tier.confidence || view.confidence;
+        const rowSource = tier.sourceFile || view.sourceFile;
         let line1 = "";
         if (conf.id === "foil") {
           line1 = "Chroma neto: " + E.formatEur(tier.basePrice);
@@ -1265,13 +1509,16 @@
           '" tabindex="0">' +
           '<div class="tier-col-qty">' +
           '<div class="tier-qty">' +
-          E.formatInt(tier.volume) +
+          E.formatInt(displayQty) +
           " " +
-          view.prodMeta.unitLabel +
+          view.displayUnitLabel +
           (tier.interpolated
             ? '<button type="button" class="remove-custom-btn" data-remove-qty="' + tier.volume + '" title="Pašalinti">×</button>'
             : "") +
           "</div>" +
+          (isSheetDisplay
+            ? '<span class="tier-tag">' + E.formatInt(tier.volume) + " vnt.</span>"
+            : "") +
           (tier.interpolated ? '<span class="tier-tag">Interpoliuota</span>' : "") +
           hintHtml +
           "</div>" +
@@ -1284,13 +1531,13 @@
           " su PVM)</span>" +
           "</div>" +
           '<div class="tier-col-unit"><span class="unit-price">' +
-          E.formatUnitEur(pr.unitNet) +
+          E.formatUnitEur(displayUnitNet) +
           " / " +
           unitSuffix +
           "</span></div>" +
           '<div class="tier-col-internal">' +
           '<span class="row-conf">' +
-          conf.label +
+          rowSource +
           "</span>" +
           '<span class="internal-line">' +
           line1 +
@@ -1309,33 +1556,48 @@
     if (!activeTier) return;
     const activePr = E.evaluatePricing(activeTier.basePrice, activeTier.volume, settings);
     const activeConf = activeTier.confidence || view.confidence;
+    const activeSource = activeTier.sourceFile || view.sourceFile;
+    const activeDisplayQty = isSheetDisplay ? Math.ceil(activeTier.volume / view.sheetYield) : activeTier.volume;
 
-    // Header confidence pill
+    // Header confidence & source
     dom.headerConfidence.textContent = activeConf.label;
     dom.headerConfidence.className = "confidence-pill is-" + activeConf.id;
-    dom.headerMeta.textContent = view.headerMetaText;
+    dom.headerMeta.textContent = activeSource;
 
-    // Render GBB + Market Benchmark
+    // Transparent formula strip
+    dom.formulaText.textContent = E.formatFormulaLine(activePr, activeSource);
+
+    // GBB + Verified Market Benchmark
     renderGoodBetterBest(view, activeTier);
     renderMarketBenchmark(view, activeTier, activePr);
 
     // Sticky footer
     const layerTag =
-      state.layer === "foil" ? " · Aukso folija" : state.layer === "uv3d" && view.prodMeta.id !== "uv3d_service" ? " · 3D UV" : "";
+      state.layer === "foil"
+        ? " · Aukso folija"
+        : state.layer === "uv3d" && view.prodMeta.id !== "uv3d_service"
+        ? " · 3D UV"
+        : "";
     dom.footerProdLine.textContent =
       view.prodMeta.name +
       layerTag +
       " · " +
-      E.formatInt(activeTier.volume) +
+      E.formatInt(activeDisplayQty) +
       " " +
-      view.prodMeta.unitLabel +
-      (activeTier.interpolated ? " (interpoliuota)" : "");
+      view.displayUnitLabel +
+      (isSheetDisplay ? " (" + E.formatInt(activeTier.volume) + " vnt.)" : "") +
+      (activeTier.interpolated ? " · interpoliuota" : "");
 
     const footerSpecs = view.summaryParts.slice();
-    if (activeTier.leadTime) footerSpecs.push((activeTier.productionType ? activeTier.productionType + " · " : "") + activeTier.leadTime);
-    footerSpecs.push(activeConf.label);
+    if (activeTier.leadTime) {
+      footerSpecs.push((activeTier.productionType ? activeTier.productionType + " · " : "") + activeTier.leadTime);
+    }
+    footerSpecs.push(activeSource);
     dom.footerSpecLine.textContent = footerSpecs.join(" · ");
 
+    dom.footerNetLbl.textContent = settings.isPartner
+      ? "Partneriui be PVM (−" + settings.discountPct + " %)"
+      : "Be PVM";
     dom.footerNet.textContent = E.formatEur(activePr.netPrice);
     dom.footerVat.textContent = E.formatEur(activePr.vatAmount);
     dom.footerGross.textContent = E.formatEur(activePr.grossPrice);
@@ -1350,7 +1612,8 @@
       productTitle: view.prodMeta.name + layerTag,
       specLines: view.specLines,
       volume: activeTier.volume,
-      unitLabel: view.prodMeta.unitLabel,
+      displayQty: activeDisplayQty,
+      unitLabel: view.displayUnitLabel,
       interpolated: Boolean(activeTier.interpolated),
       leadTime: activeTier.leadTime || null,
       pricing: activePr,
@@ -1414,6 +1677,7 @@
     const p = new URLSearchParams();
     p.set("prod", state.productId);
     p.set("layer", state.layer);
+    p.set("unit", getActiveUnit(getProdMeta()));
     p.set("v", String(state.selectedVolume));
     const meta = getProdMeta();
     if (state.layer === "foil" && meta.foilSlug) {
@@ -1431,14 +1695,12 @@
   function hydrateFromUrl() {
     const q = new URLSearchParams(window.location.search);
     const prod = q.get("prod");
-    if (prod && E.CATALOG_PRODUCTS.some((p) => p.id === prod)) {
-      state.productId = prod;
-    }
-    const ly = q.get("layer");
+    if (prod && E.CATALOG_PRODUCTS.some((p) => p.id === prod)) state.productId = prod;
     const meta = getProdMeta();
-    if (ly && meta.layers.includes(ly)) {
-      state.layer = ly;
-    }
+    const ly = q.get("layer");
+    if (ly && meta.layers.includes(ly)) state.layer = ly;
+    const u = q.get("unit");
+    if (u && meta.allowedUnits && meta.allowedUnits.includes(u)) state.unitsByProduct[meta.id] = u;
     const v = Number(q.get("v"));
     if (Number.isFinite(v) && v > 0) {
       state.selectedVolume = Math.round(v);
@@ -1495,10 +1757,27 @@
     renderAll();
   });
 
+  function switchLayer(targetLayer) {
+    const meta = getProdMeta();
+    if (!meta.layers.includes(targetLayer)) return;
+    if (targetLayer === "foil" && state.layer !== "foil") {
+      syncStandardIntoFoil(meta);
+    }
+    state.layer = targetLayer;
+    renderAll();
+  }
+
   dom.configPanel.addEventListener("click", (e) => {
     const layerBtn = e.target.closest("[data-layer]");
     if (layerBtn) {
-      state.layer = layerBtn.dataset.layer;
+      switchLayer(layerBtn.dataset.layer);
+      return;
+    }
+
+    const unitBtn = e.target.closest("[data-unit]");
+    if (unitBtn) {
+      const meta = getProdMeta();
+      state.unitsByProduct[meta.id] = unitBtn.dataset.unit;
       renderAll();
       return;
     }
@@ -1549,9 +1828,8 @@
 
   dom.gbbGrid.addEventListener("click", (e) => {
     const card = e.target.closest("[data-layer]");
-    if (!card) return;
-    state.layer = card.dataset.layer;
-    renderAll();
+    if (!card || card.disabled) return;
+    switchLayer(card.dataset.layer);
   });
 
   dom.btnToggleShops.addEventListener("click", () => {
@@ -1599,7 +1877,9 @@
 
   dom.discountInput.addEventListener("input", () => {
     const s = state.settingsByBucket[state.activeBucket];
-    s.discountPct = Math.max(0, Math.min(90, Number(dom.discountInput.value) || 0));
+    const val = Math.max(0, Math.min(90, Number(dom.discountInput.value) || 0));
+    s.discountPct = val;
+    if (s.isPartner) s.partnerDiscountPct = val;
     saveSettings(state.activeBucket, s);
     renderAll();
   });
@@ -1615,6 +1895,21 @@
 
   dom.internalBar.addEventListener("click", (e) => {
     const s = state.settingsByBucket[state.activeBucket];
+
+    const pBtn = e.target.closest("[data-partner-mode]");
+    if (pBtn) {
+      const wantPartner = pBtn.dataset.partnerMode === "partner";
+      s.isPartner = wantPartner;
+      if (wantPartner) {
+        s.discountPct = s.partnerDiscountPct || (state.activeBucket === "foil" ? 20 : 50);
+      } else {
+        s.discountPct = 0;
+      }
+      saveSettings(state.activeBucket, s);
+      renderAll();
+      return;
+    }
+
     const cBtn = e.target.closest("[data-coeff]");
     if (cBtn) {
       s.coeff = Number(cBtn.dataset.coeff);
@@ -1624,7 +1919,9 @@
     }
     const dBtn = e.target.closest("[data-discount]");
     if (dBtn) {
-      s.discountPct = Number(dBtn.dataset.discount);
+      const val = Number(dBtn.dataset.discount);
+      s.discountPct = val;
+      if (val > 0 && s.isPartner) s.partnerDiscountPct = val;
       saveSettings(state.activeBucket, s);
       renderAll();
       return;
@@ -1643,7 +1940,12 @@
     dom.customQtyErr.classList.add("is-hidden");
 
     const view = await computeActiveProductView();
-    const res = E.interpolateTier(view.tiers, raw);
+    const isSheetDisplay =
+      view.activeUnit === "lapai" && view.prodMeta.id !== "uv3d_service" && view.sheetYield > 1;
+    const rawNum = Number(raw);
+    const pieceQty = isSheetDisplay && Number.isFinite(rawNum) ? Math.round(rawNum * view.sheetYield) : rawNum;
+
+    const res = E.interpolateTier(view.tiers, pieceQty);
     if (res.error) {
       dom.customQtyErr.textContent = res.error;
       dom.customQtyErr.classList.remove("is-hidden");
@@ -1662,8 +1964,8 @@
     renderAll();
     showToast(
       res.exact
-        ? "Pasirinktas standartinis tiražas (" + E.formatInt(qty) + ")."
-        : "Pridėtas interpoliuotas tiražas (" + E.formatInt(qty) + ")."
+        ? "Pasirinktas standartinis kiekis."
+        : "Pridėtas interpoliuotas kiekis."
     );
   });
 

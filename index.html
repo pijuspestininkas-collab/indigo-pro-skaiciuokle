@@ -51,16 +51,24 @@
 
   <main class="app-shell">
     <div class="workspace-grid">
-      <!-- LEFT COLUMN: UNIFIED PRODUCT CONFIGURATOR + LAYERS -->
+      <!-- LEFT COLUMN: UNIFIED PRODUCT CONFIGURATOR + LAYERS + UNITS -->
       <section class="config-panel" id="configPanel" aria-label="Gaminio konfigūratorius">
         <!-- Populated dynamically -->
       </section>
 
-      <!-- RIGHT COLUMN: CONTROLS, G/B/B, MARKET BENCHMARK, ALL TIERS -->
+      <!-- RIGHT COLUMN: PARTNER/INTERNAL BAR, FORMULA, G/B/B, VERIFIED MARKET, ALL TIERS -->
       <section class="prices-panel" aria-label="Tiražai, rinka ir kainos">
-        <!-- Internal Pricing Controls -->
+        <!-- Internal Pricing & Partner Mode Bar -->
         <div class="internal-bar" id="internalBar">
           <div class="internal-row">
+            <div class="ctrl-group">
+              <span class="ctrl-label">Režimas</span>
+              <div class="seg-toggle" role="group" aria-label="Kliento arba partnerio režimas">
+                <button type="button" class="seg-btn is-active" data-partner-mode="client">Klientas</button>
+                <button type="button" class="seg-btn" data-partner-mode="partner">Partneris</button>
+              </div>
+            </div>
+
             <div class="ctrl-group">
               <label class="ctrl-label" for="coeffInput">Koeficientas</label>
               <div class="ctrl-inline">
@@ -73,11 +81,10 @@
             </div>
 
             <div class="ctrl-group">
-              <label class="ctrl-label" for="discountInput">Nuolaida (%)</label>
+              <label class="ctrl-label" for="discountInput" id="discountLabel">Nuolaida (%)</label>
               <div class="ctrl-inline">
                 <input type="number" id="discountInput" class="mini-input" min="0" max="90" step="1" value="0">
                 <button type="button" class="mini-btn" data-discount="0">0 %</button>
-                <button type="button" class="mini-btn" data-discount="10">10 %</button>
                 <button type="button" class="mini-btn" data-discount="20">20 %</button>
                 <button type="button" class="mini-btn" data-discount="30">30 %</button>
                 <button type="button" class="mini-btn" data-discount="50">50 %</button>
@@ -97,7 +104,13 @@
           </div>
         </div>
 
-        <!-- Good / Better / Best Comparison Strip -->
+        <!-- Transparent Price Formula Breakdown -->
+        <div class="formula-bar" id="formulaBar" aria-label="Kainos skaičiavimo formulė">
+          <span class="formula-tag">Formulė</span>
+          <span class="formula-text" id="formulaText">—</span>
+        </div>
+
+        <!-- Good / Better / Best Comparison Strip (Strict Same-Format & Same-Qty) -->
         <div class="gbb-box is-hidden" id="gbbBox" aria-label="Standarto, 3D UV ir Aukso folijos palyginimas">
           <div class="gbb-head">
             <span class="gbb-title">Good / Better / Best palyginimas</span>
@@ -108,11 +121,11 @@
           </div>
         </div>
 
-        <!-- Market Benchmark Bar (14 External Competitors, excluding indigopro.lt isSelf:true) -->
-        <div class="market-box" id="marketBox" aria-label="Lietuvos rinkos palyginimas">
+        <!-- Verified Competitor Benchmark Bar (ZERO formula-generated competitor quotes) -->
+        <div class="market-box" id="marketBox" aria-label="Patvirtintų konkurentų palyginimas">
           <div class="market-bar">
             <div class="market-stats" id="marketStats">
-              <!-- K_min / K_vid / K_med / K_max -->
+              <!-- Real verified K_min / K_vid / K_med / K_max OR honest "Nėra duomenų" -->
             </div>
             <div class="market-right">
               <span class="market-pos" id="marketPos">—</span>
@@ -123,17 +136,16 @@
           </div>
           <div class="market-shops-wrap is-hidden" id="marketShopsWrap">
             <div class="market-shops-note">
-              Statistika (K_min / K_vid / K_med / K_max) skaičiuojama iš 14 konkurentų. <strong>indigopro.lt</strong> pažymėta kaip <code>isSelf: true</code> ir statistikos neiškreipia; <strong>indigoprint.lt</strong> yra atskira konkuruojanti įmonė.
+              Rodomos <strong>tik patvirtintos kainos iš realių lentelių (be PVM)</strong> konkrečiam formatui ir tiražui. Įmonės be patvirtintos lentelės pažymėtos „Nėra duomenų / tik užklausa“ ir <strong>neįskaičiuojamos</strong> į K_min / K_vid / K_med / K_max. <strong>indigopro.lt</strong> pažymėta kaip <code>isSelf: true</code>; <strong>indigoprint.lt</strong> yra atskira konkuruojanti įmonė.
             </div>
             <div class="shops-table-scroll">
               <table class="shops-table">
                 <thead>
                   <tr>
                     <th>Spaustuvė</th>
-                    <th>Segmentas</th>
-                    <th>Kainodara</th>
+                    <th>Būsena / Šaltinis</th>
                     <th>Tikrinta</th>
-                    <th class="align-right">Orientyras (be PVM)</th>
+                    <th class="align-right">Patvirtinta kaina (be PVM)</th>
                   </tr>
                 </thead>
                 <tbody id="marketShopsBody">
@@ -152,7 +164,7 @@
             class="custom-qty-input"
             min="1"
             step="1"
-            placeholder="Nuosavas tiražas (pvz., 750 arba 15)"
+            placeholder="Nuosavas tiražas (pvz., 750)"
             aria-label="Nuosavas tiražas"
           >
           <button type="submit" class="btn-black">Pridėti</button>
@@ -162,7 +174,7 @@
         <!-- All Tiers List -->
         <div>
           <div class="tier-list-head" id="tierListHead">
-            <div>Tiražas</div>
+            <div id="qtyColHead">Tiražas</div>
             <div class="align-right">Galutinė kaina</div>
             <div class="align-right">Vieneto kaina</div>
             <div class="align-right" id="internalColHead">Šaltinis / Terminas / Marža</div>
@@ -184,7 +196,7 @@
 
       <div class="footer-totals">
         <div class="footer-metric">
-          <span class="footer-lbl">Be PVM</span>
+          <span class="footer-lbl" id="footerNetLbl">Be PVM</span>
           <span class="footer-val is-primary" id="footerNet">—</span>
         </div>
         <div class="footer-metric footer-metric-vat-only">

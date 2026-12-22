@@ -455,23 +455,57 @@
           "self=" + (selfEntry && selfEntry.id) + ", rival=" + (rivalIndigo && rivalIndigo.id)
         );
 
-        // Prove isSelf does NOT distort K_min / K_vid / K_med / K_max
-        const bmNormal = E.computeMarketBenchmark(shopsData, "cards", { qty: 500, sides: "4+4", tech: "digital" }, 35);
+        // Prove isSelf does NOT distort K_min / K_vid / K_med / K_max AND ONLY verified entries are counted!
+        const bmA5 = E.computeMarketBenchmark(shopsData, "flyers", { format: "A5", color: "4+4", qty: 1000, layer: "standard" }, 72);
         const mutatedShops = JSON.parse(JSON.stringify(shopsData));
         const mutatedSelf = mutatedShops.shops.find((s) => s.isSelf);
-        mutatedSelf.rates.cards500_2 = 99999;
-        mutatedSelf.rates.cards100_2 = 99999;
-        const bmMutated = E.computeMarketBenchmark(mutatedShops, "cards", { qty: 500, sides: "4+4", tech: "digital" }, 35);
+        mutatedSelf.verifiedPrices = [{ productId: "flyers", format: "A5", color: "4+4", qty: 1000, priceNet: 99999 }];
+        const bmMutated = E.computeMarketBenchmark(mutatedShops, "flyers", { format: "A5", color: "4+4", qty: 1000, layer: "standard" }, 72);
         assert(
-          "indigopro.lt (isSelf: true) neiškreipia K_min / K_vid / K_med / K_max statistikos",
-          bmNormal.externalCount === 14 &&
-            bmNormal.min === bmMutated.min &&
-            bmNormal.avg === bmMutated.avg &&
-            bmNormal.median === bmMutated.median &&
-            bmNormal.max === bmMutated.max &&
-            bmNormal.min <= bmNormal.median &&
-            bmNormal.median <= bmNormal.max,
-          "ext=" + bmNormal.externalCount + ", min=" + bmNormal.min + ", avg=" + bmNormal.avg + ", med=" + bmNormal.median + ", max=" + bmNormal.max
+          "Skrajutės A5 4+4 1000 vnt.: skaičiuojami tik 2 patvirtinti konkurentai (Sirma 99 € ir SpaudosPaslaugos 110 €), be indigopro.lt",
+          bmA5.hasData === true &&
+            bmA5.verifiedCount === 2 &&
+            bmA5.externalCount === 14 &&
+            approxEq(bmA5.min, 99) &&
+            approxEq(bmA5.avg, 104.5) &&
+            approxEq(bmA5.median, 104.5) &&
+            approxEq(bmA5.max, 110) &&
+            bmA5.min === bmMutated.min &&
+            bmA5.max === bmMutated.max,
+          "verified=" + bmA5.verifiedCount + ", min=" + bmA5.min + ", med=" + bmA5.median + ", max=" + bmA5.max
+        );
+
+        const bmA3NoFake = E.computeMarketBenchmark(shopsData, "flyers", { format: "A3", color: "4+0", qty: 1000, layer: "standard" }, 160);
+        const bmFoilNoFake = E.computeMarketBenchmark(shopsData, "flyers", { format: "A3", color: "4+4", qty: 1000, layer: "foil" }, 618.02);
+        assert(
+          "GRIEŽTA TAISYKLĖ: be patvirtintos lentelės (A3 skrajutės 1000 vnt., aukso folija) K_min/K_max = null (jokių sintetinių skaičių)",
+          bmA3NoFake.hasData === false &&
+            bmA3NoFake.verifiedCount === 0 &&
+            bmA3NoFake.min === null &&
+            bmFoilNoFake.hasData === false &&
+            bmFoilNoFake.verifiedCount === 0 &&
+            bmA3NoFake.shopRows.filter((r) => r.status === "no_data").length === 14,
+          "A3 verified=" + bmA3NoFake.verifiedCount + ", foil verified=" + bmFoilNoFake.verifiedCount
+        );
+
+        const formulaStr = E.formatFormulaLine(evalVatDisc, E.SOURCES.STANDARD_XLSX);
+        assert(
+          "Kainos formulės išklotinė rodo bazę, šaltinį, koeficientą, nuolaidą, PVM ir sumą su PVM",
+          formulaStr.includes("kainynas 2025 02 26.xlsx") &&
+            formulaStr.includes("160,00") &&
+            formulaStr.includes("33,60") &&
+            formulaStr.includes("193,60"),
+          formulaStr
+        );
+
+        // Unit recalculation test (m2 vs vnt on banners)
+        const bannersMeta = E.CATALOG_PRODUCTS.find((p) => p.id === "banners");
+        const bM2 = E.computeMarketTiers(shopsData, bannersMeta, { unit: "m2", areaM2: 4.5, variantFactor: 1.0 });
+        const bVnt = E.computeMarketTiers(shopsData, bannersMeta, { unit: "vnt", areaM2: 4.5, variantFactor: 1.0 });
+        assert(
+          "Matavimo vienetai (m² vs vnt.) teisingai perskaičiuoja tentų kainą (1 m² vs 1 vnt. × 4,5 m²)",
+          bM2[0].volume === 1 && bVnt[0].volume === 1 && bVnt[0].basePrice > bM2[0].basePrice * 3,
+          "1 m²=" + bM2[0].basePrice + " €, 1 vnt (4.5 m²)=" + bVnt[0].basePrice + " €"
         );
 
         // 7. 18+ UNIFIED PRODUCT CATALOG, CONFIDENCE BADGES & 7 FOIL LAYER MAPPINGS
