@@ -56,6 +56,8 @@
     // Data cache
     foilCache: {},
     sirmaData: null,
+    stdData: null,
+    uv3dData: null,
     fallbackLoaded: false,
 
     // Tab 1 (Foil) selection
@@ -64,15 +66,17 @@
     foilActiveKey: String(E.FOIL_PRODUCTS[0].defaultVolume),
     foilCustomTiers: {}, // { slug: [tier, ...] }
 
-    // Tab 2 (Sirma) selection
-    sirmaFilter: "all", // "all" | "priced" | "quote" | "outdoor"
+    // Tab 2 (Indigo PRO Excel + Sirma.lt) selection
+    sirmaFilter: "all", // "all" | "indigo" | "sirma" | "quote" | "outdoor"
     sirmaSearch: "",
     sirmaProductId: "skrajutes",
+    tab2Source: {}, // { productId: "indigo" | "sirma" }
+    indigoConfigs: {}, // { productId: {...} }
     sirmaSelections: {}, // { productId: { formatId, paper, color } }
     sirmaAddons: {}, // { productId: { addonId: bool } }
     sirmaUnits: {}, // { productId: "vnt" | "lapai" | "m2" }
-    sirmaActiveKeys: {}, // { productId: tierKey }
-    sirmaCustomTiers: {}, // { productId: [tier, ...] }
+    sirmaActiveKeys: {}, // { productId_source: tierKey }
+    sirmaCustomTiers: {}, // { productId_source: [tier, ...] }
 
     // Computed snapshot for footer & offer copy
     currentView: null,
@@ -136,7 +140,7 @@
       .replace(/"/g, "&quot;");
   }
 
-  // Lazy file:// fallback loader ONLY if fetch fails (e.g. opened directly via file://)
+  // Lazy file:// fallback loader ONLY if fetch fails
   function loadLocalFallbackScript() {
     if (window.INDIGO_MVP_BUNDLE) return Promise.resolve(window.INDIGO_MVP_BUNDLE);
     if (state.fallbackLoaded) return Promise.resolve(window.INDIGO_MVP_BUNDLE || null);
@@ -169,11 +173,66 @@
     return data;
   }
 
-  async function ensureSirmaData() {
-    if (state.sirmaData) return state.sirmaData;
-    const data = await fetchJsonWithFallback("sirma-kainos");
-    state.sirmaData = data;
-    return data;
+  async function ensureTab2Data() {
+    const tasks = [];
+    if (!state.sirmaData) tasks.push(fetchJsonWithFallback("sirma-kainos").then((d) => (state.sirmaData = d)));
+    if (!state.stdData) tasks.push(fetchJsonWithFallback("standartine-spauda").then((d) => (state.stdData = d)));
+    if (!state.uv3dData) tasks.push(fetchJsonWithFallback("3d-uv-lakavimas").then((d) => (state.uv3dData = d)));
+    if (tasks.length) await Promise.all(tasks);
+  }
+
+  // Combined 19-product catalog for Tab 2 (5 Indigo PRO Excel-backed first, then rest of sirma.lt)
+  function getTab2Catalog() {
+    const sirmaProducts = (state.sirmaData && state.sirmaData.products) || [];
+    const byId = Object.fromEntries(sirmaProducts.map((p) => [p.id, p]));
+
+    const list = [];
+    const excelOrder = ["skrajutes", "lankstinukai", "vizitines", "blankai", "uv3d_a3"];
+
+    for (const id of excelOrder) {
+      const ex = E.INDIGO_EXCEL_PRODUCTS[id];
+      const sp = byId[id] || null;
+      list.push({
+        id,
+        name: ex.name,
+        category: "print",
+        hasIndigoExcel: true,
+        hasSirmaPrices: Boolean(sp && sp.hasPublicPrices),
+        sirmaProduct: sp,
+        excelMeta: ex,
+      });
+    }
+
+    for (const sp of sirmaProducts) {
+      if (excelOrder.includes(sp.id)) continue;
+      list.push({
+        id: sp.id,
+        name: sp.name,
+        category: sp.category || "print",
+        hasIndigoExcel: false,
+        hasSirmaPrices: Boolean(sp.hasPublicPrices),
+        sirmaProduct: sp,
+        excelMeta: null,
+      });
+    }
+
+    return list;
+  }
+
+  function getActiveTab2Source(item) {
+    if (!item) return "sirma";
+    if (item.hasIndigoExcel && !item.hasSirmaPrices) return "indigo";
+    if (!item.hasIndigoExcel) return "sirma";
+    const chosen = state.tab2Source[item.id];
+    return chosen === "sirma" ? "sirma" : "indigo";
+  }
+
+  function getIndigoConfig(productId) {
+    const meta = E.INDIGO_EXCEL_PRODUCTS[productId];
+    if (!state.indigoConfigs[productId]) {
+      state.indigoConfigs[productId] = { ...(meta ? meta.defaultConfig : {}) };
+    }
+    return state.indigoConfigs[productId];
   }
 
   // Proportional SVG silhouette for formats
@@ -228,10 +287,29 @@
     } else {
       const pid = sp.get("prod");
       if (pid) state.sirmaProductId = pid;
+      const src = sp.get("src");
+      if (src === "indigo" || src === "sirma") {
+        state.tab2Source[state.sirmaProductId] = src;
+      }
       const fmt = sp.get("fmt");
       const pap = sp.get("pap");
       const col = sp.get("col");
-      if (fmt || pap || col) {
+      const fld = sp.get("fld");
+      const lam = sp.get("lam");
+      const uv = sp.get("uv");
+      const rnd = sp.get("rnd");
+      const th = sp.get("th");
+
+      if (src === "indigo" || (!src && E.INDIGO_EXCEL_PRODUCTS[state.sirmaProductId])) {
+        const cfg = getIndigoConfig(state.sirmaProductId);
+        if (fmt) cfg.format = fmt;
+        if (col) cfg.color = col;
+        if (fld) cfg.folding = fld;
+        if (lam) cfg.lamination = lam;
+        if (uv) cfg.uv3d = uv;
+        if (rnd === "1") cfg.rounding = true;
+        if (th) cfg.thickness = th;
+      } else if (fmt || pap || col) {
         state.sirmaSelections[state.sirmaProductId] = {
           formatId: fmt || undefined,
           paper: pap || undefined,
@@ -241,7 +319,10 @@
       const unit = sp.get("unit");
       if (unit) state.sirmaUnits[state.sirmaProductId] = unit;
       const q = sp.get("qty");
-      if (q) state.sirmaActiveKeys[state.sirmaProductId] = q;
+      if (q) {
+        const effectiveSrc = src || (E.INDIGO_EXCEL_PRODUCTS[state.sirmaProductId] ? "indigo" : "sirma");
+        state.sirmaActiveKeys[state.sirmaProductId + "_" + effectiveSrc] = q;
+      }
       const addons = sp.get("addons");
       if (addons) {
         const map = {};
@@ -285,20 +366,35 @@
       }
       if (state.foilActiveKey) sp.set("qty", state.foilActiveKey);
     } else {
+      const catalog = getTab2Catalog();
+      const item = catalog.find((x) => x.id === state.sirmaProductId);
+      const src = getActiveTab2Source(item);
       sp.set("prod", state.sirmaProductId);
-      const sel = state.sirmaSelections[state.sirmaProductId];
-      if (sel) {
-        if (sel.formatId) sp.set("fmt", sel.formatId);
-        if (sel.paper) sp.set("pap", sel.paper);
-        if (sel.color) sp.set("col", sel.color);
+      sp.set("src", src);
+      if (src === "indigo") {
+        const cfg = getIndigoConfig(state.sirmaProductId);
+        if (cfg.format) sp.set("fmt", cfg.format);
+        if (cfg.color) sp.set("col", cfg.color);
+        if (cfg.folding && cfg.folding !== "none") sp.set("fld", cfg.folding);
+        if (cfg.lamination && cfg.lamination !== "none") sp.set("lam", cfg.lamination);
+        if (cfg.uv3d && cfg.uv3d !== "none") sp.set("uv", cfg.uv3d);
+        if (cfg.rounding) sp.set("rnd", "1");
+        if (cfg.thickness) sp.set("th", cfg.thickness);
+      } else {
+        const sel = state.sirmaSelections[state.sirmaProductId];
+        if (sel) {
+          if (sel.formatId) sp.set("fmt", sel.formatId);
+          if (sel.paper) sp.set("pap", sel.paper);
+          if (sel.color) sp.set("col", sel.color);
+        }
+        const ad = state.sirmaAddons[state.sirmaProductId] || {};
+        const enabled = Object.keys(ad).filter((k) => ad[k]);
+        if (enabled.length) sp.set("addons", enabled.join(","));
       }
       const unit = state.sirmaUnits[state.sirmaProductId];
       if (unit) sp.set("unit", unit);
-      const q = state.sirmaActiveKeys[state.sirmaProductId];
+      const q = state.sirmaActiveKeys[state.sirmaProductId + "_" + src];
       if (q) sp.set("qty", q);
-      const ad = state.sirmaAddons[state.sirmaProductId] || {};
-      const enabled = Object.keys(ad).filter((k) => ad[k]);
-      if (enabled.length) sp.set("addons", enabled.join(","));
     }
 
     u.search = sp.toString();
@@ -370,28 +466,27 @@
       return;
     }
 
-    // Tab 2: Sirma.lt
+    // Tab 2: Indigo PRO Excel + Sirma.lt
     els.sirmaToolbar.classList.remove("is-hidden");
-    const products = (state.sirmaData && state.sirmaData.products) || [];
-    const pricedCount = products.filter((p) => p.hasPublicPrices).length;
-    const quoteCount = products.length - pricedCount;
+    const catalog = getTab2Catalog();
+    const indigoCount = catalog.filter((p) => p.hasIndigoExcel).length;
+    const sirmaCount = catalog.filter((p) => p.hasSirmaPrices).length;
+    const quoteCount = catalog.filter((p) => !p.hasIndigoExcel && !p.hasSirmaPrices).length;
 
-    els.headerSourcePill.textContent = "sirma.lt viešos lentelės";
-    els.headerSourcePill.classList.add("is-outline");
-
-    // Update filter counts
     els.sirmaFilters.querySelectorAll(".filter-btn").forEach((btn) => {
       const f = btn.dataset.filter;
       btn.classList.toggle("is-active", f === state.sirmaFilter);
-      if (f === "all") btn.textContent = "Visi (" + products.length + ")";
-      if (f === "priced") btn.textContent = "Su vieša kaina (" + pricedCount + ")";
+      if (f === "all") btn.textContent = "Visi (" + catalog.length + ")";
+      if (f === "indigo") btn.textContent = "Indigo PRO kainynai (" + indigoCount + ")";
+      if (f === "sirma") btn.textContent = "sirma.lt (" + sirmaCount + ")";
       if (f === "quote") btn.textContent = "Tik užklausa (" + quoteCount + ")";
     });
 
     const q = state.sirmaSearch.trim().toLowerCase();
-    const filtered = products.filter((p) => {
-      if (state.sirmaFilter === "priced" && !p.hasPublicPrices) return false;
-      if (state.sirmaFilter === "quote" && p.hasPublicPrices) return false;
+    const filtered = catalog.filter((p) => {
+      if (state.sirmaFilter === "indigo" && !p.hasIndigoExcel) return false;
+      if (state.sirmaFilter === "sirma" && !p.hasSirmaPrices) return false;
+      if (state.sirmaFilter === "quote" && (p.hasIndigoExcel || p.hasSirmaPrices)) return false;
       if (state.sirmaFilter === "outdoor" && p.category !== "outdoor") return false;
       if (q && !p.name.toLowerCase().includes(q) && !p.id.toLowerCase().includes(q)) return false;
       return true;
@@ -406,8 +501,14 @@
     els.productStrip.innerHTML = filtered
       .map((p) => {
         const active = p.id === state.sirmaProductId;
-        const quoteCls = p.hasPublicPrices ? "" : " is-quote";
-        const tag = p.hasPublicPrices ? "" : '<span class="prod-tag">Tik užklausa</span>';
+        const isQuoteOnly = !p.hasIndigoExcel && !p.hasSirmaPrices;
+        const quoteCls = isQuoteOnly ? " is-quote" : "";
+        let tag = "";
+        if (p.hasIndigoExcel) {
+          tag = '<span class="prod-tag is-indigo">Indigo PRO</span>';
+        } else if (isQuoteOnly) {
+          tag = '<span class="prod-tag">Tik užklausa</span>';
+        }
         return (
           '<button type="button" class="prod-pill' +
           quoteCls +
@@ -450,6 +551,23 @@
         const qtyMain = t.displayQtyLabel || E.formatInt(t.volume) + " " + (viewMeta.unitLabel || "vnt.");
         const unitDenom = t.unitDenom || viewMeta.unitDenom || "vnt.";
 
+        let hintHtml = "";
+        if (t.cheaperHint) {
+          hintHtml =
+            '<span class="tier-hint">' +
+            E.formatInt(t.cheaperHint.targetQty) +
+            " vnt. pigiau (" +
+            E.formatEur(t.cheaperHint.targetBasePrice) +
+            ")</span>";
+        }
+
+        const leadHtml =
+          t.productionType || t.leadTime
+            ? '<span class="internal-lead">' +
+              escHtml([t.productionType, t.leadTime].filter(Boolean).join(" · ")) +
+              "</span>"
+            : "";
+
         return (
           '<button type="button" class="' +
           rowCls +
@@ -464,6 +582,7 @@
           "</span>" +
           (t.subQtyLabel ? '<span class="tier-sub">' + escHtml(t.subQtyLabel) + "</span>" : "") +
           (t.interpolated ? '<span class="tier-tag">Interpoliuota</span>' : "") +
+          hintHtml +
           "</div>" +
           '<div class="tier-price-col">' +
           '<span class="price-main">' +
@@ -479,6 +598,7 @@
           escHtml(unitDenom) +
           "</div>" +
           '<div class="tier-internal-col">' +
+          leadHtml +
           '<span class="internal-base">' +
           escHtml(t.sourceLabel) +
           ": " +
@@ -515,10 +635,11 @@
 
     const pr = view.pricing;
     els.footerProdLine.textContent = view.productTitle + " · " + view.qtyDisplay;
-    els.footerSpecLine.textContent = view.specShortLine;
-    els.footerNetLbl.textContent = pr.isPartner && pr.discountPct > 0
-      ? "Partneriui (−" + String(pr.discountPct).replace(".", ",") + " %)"
-      : "Be PVM";
+    els.footerSpecLine.textContent = view.specShortLine + (view.leadTime ? " · " + view.leadTime : "");
+    els.footerNetLbl.textContent =
+      pr.isPartner && pr.discountPct > 0
+        ? "Partneriui (−" + String(pr.discountPct).replace(".", ",") + " %)"
+        : "Be PVM";
     els.footerNet.textContent = E.formatEur(pr.netPrice);
     els.footerVat.textContent = E.formatEur(pr.vatAmount);
     els.footerGross.textContent = E.formatEur(pr.grossPrice);
@@ -559,10 +680,8 @@
     state.foilParams = rec.params;
     const groups = E.getFoilOptionGroups(dataset, meta.paramOrder, state.foilParams);
 
-    els.headerMeta.textContent =
-      meta.id + " · " + dataset.total_variants + " variantų · be PVM (EUR)";
+    els.headerMeta.textContent = meta.id + " · " + dataset.total_variants + " variantų · be PVM (EUR)";
 
-    // Build Left Configurator
     const blocksHtml = groups
       .map((grp) => {
         const isFormat =
@@ -655,7 +774,6 @@
 
     els.configPanel.innerHTML = blocksHtml + foilNoteHtml;
 
-    // Build Right Tiers
     const baseTiers = E.getFoilTiers(dataset, rec.item);
     const customList = state.foilCustomTiers[meta.slug] || [];
     const allTiers = baseTiers.slice();
@@ -712,62 +830,419 @@
     }
   }
 
-  // ==================== RENDER TAB 2: SIRMA.LT ====================
+  // ==================== RENDER TAB 2: INDIGO PRO EXCEL + SIRMA.LT ====================
 
-  async function renderSirmaTab() {
-    let sirma;
+  function buildSourceSwitchHtml(item, activeSrc) {
+    if (!item.hasIndigoExcel || !item.hasSirmaPrices) return "";
+    return (
+      '<div class="config-block source-switch-block">' +
+      '<div class="block-head"><h2 class="block-title">Kainoraštis</h2><span class="block-hint">Pasirinkite kainų bazę</span></div>' +
+      '<div class="source-switch-grid" role="radiogroup" aria-label="Kainoraščio šaltinis">' +
+      '<button type="button" class="source-switch-btn' +
+      (activeSrc === "indigo" ? " is-active" : "") +
+      '" data-tab2-src="indigo" role="radio" aria-checked="' +
+      (activeSrc === "indigo" ? "true" : "false") +
+      '">' +
+      '<span class="source-switch-title">Indigo PRO (2025-02-26)</span>' +
+      '<span class="source-switch-sub">kainynas 2025 02 26.xlsx</span>' +
+      "</button>" +
+      '<button type="button" class="source-switch-btn' +
+      (activeSrc === "sirma" ? " is-active" : "") +
+      '" data-tab2-src="sirma" role="radio" aria-checked="' +
+      (activeSrc === "sirma" ? "true" : "false") +
+      '">' +
+      '<span class="source-switch-title">sirma.lt viešas kainynas</span>' +
+      '<span class="source-switch-sub">Patikrinta lentelė (be PVM)</span>' +
+      "</button>" +
+      "</div></div>"
+    );
+  }
+
+  function renderIndigoExcelMode(item) {
+    const meta = item.excelMeta;
+    const cfg = getIndigoConfig(item.id);
+    const availableUnits = meta.allowedUnits || ["vnt"];
+    let activeUnit = state.sirmaUnits[item.id] || meta.defaultUnit || availableUnits[0];
+    if (!availableUnits.includes(activeUnit)) activeUnit = availableUnits[0];
+    state.sirmaUnits[item.id] = activeUnit;
+
+    const comp = E.computeIndigoExcelProduct(state.stdData, state.uv3dData, item.id, cfg, activeUnit);
+    if (!comp) {
+      els.configPanel.innerHTML =
+        '<div class="quote-card"><h2 class="quote-heading">Klaida kraunant kainyną</h2></div>';
+      renderFooter(null);
+      return;
+    }
+    state.indigoConfigs[item.id] = comp.resolvedConfig;
+
+    els.headerSourcePill.textContent = "Indigo PRO kainynas";
+    els.headerSourcePill.classList.remove("is-outline");
+    els.headerMeta.textContent = comp.sourceFile + " · be PVM (EUR)";
+
+    let blocksHtml = buildSourceSwitchHtml(item, "indigo");
+
+    if (item.id === "skrajutes") {
+      blocksHtml +=
+        '<div class="config-block">' +
+        '<div class="block-head"><h2 class="block-title">Formatas</h2><span class="block-hint">130 g kreidinis popierius</span></div>' +
+        '<div class="format-grid">' +
+        comp.formats
+          .map((f) => {
+            const fm = E.FORMAT_META[f] || { name: f, dims: "" };
+            const act = comp.resolvedConfig.format === f;
+            return (
+              '<button type="button" class="format-card' +
+              (act ? " is-active" : "") +
+              '" data-indigo-field="format" data-indigo-val="' +
+              escHtml(f) +
+              '">' +
+              '<span class="format-svg">' +
+              renderFormatSvg(f) +
+              "</span>" +
+              '<span class="format-name">' +
+              escHtml(fm.name) +
+              "</span>" +
+              '<span class="format-dims">' +
+              escHtml(fm.dims) +
+              "</span>" +
+              "</button>"
+            );
+          })
+          .join("") +
+        "</div></div>";
+
+      blocksHtml +=
+        '<div class="config-block">' +
+        '<div class="block-head"><h2 class="block-title">Spalvingumas</h2></div>' +
+        '<div class="wide-grid">' +
+        ["4+4", "4+0"]
+          .map((c) => {
+            const valid = comp.validColors.includes(c);
+            const act = comp.resolvedConfig.color === c;
+            const lbl = c === "4+4" ? "4+4 dvipusė spalvota" : "4+0 vienpusė spalvota";
+            return (
+              '<button type="button" class="opt-btn' +
+              (act ? " is-active" : "") +
+              '" data-indigo-field="color" data-indigo-val="' +
+              escHtml(c) +
+              '"' +
+              (!valid ? " disabled" : "") +
+              "><span>" +
+              escHtml(lbl) +
+              "</span></button>"
+            );
+          })
+          .join("") +
+        "</div></div>";
+
+      if (comp.validFoldings.length > 1) {
+        blocksHtml +=
+          '<div class="config-block">' +
+          '<div class="block-head"><h2 class="block-title">Lenkimas</h2></div>' +
+          '<div class="wide-grid">' +
+          [
+            { id: "none", label: "Be lenkimo (skrajutė)" },
+            { id: "1_2_folds", label: "1 arba 2 lenkimai (lankstinukas)" },
+          ]
+            .map((fl) => {
+              const act = comp.resolvedConfig.folding === fl.id;
+              return (
+                '<button type="button" class="opt-btn' +
+                (act ? " is-active" : "") +
+                '" data-indigo-field="folding" data-indigo-val="' +
+                escHtml(fl.id) +
+                '"><span>' +
+                escHtml(fl.label) +
+                "</span></button>"
+              );
+            })
+            .join("") +
+          "</div></div>";
+      }
+    } else if (item.id === "lankstinukai") {
+      blocksHtml +=
+        '<div class="config-block">' +
+        '<div class="block-head"><h2 class="block-title">Formatas ir parametrai</h2><span class="block-hint">Indigo PRO kainynas</span></div>' +
+        '<div class="opt-grid"><div class="opt-btn is-active" style="cursor:default;"><span>A4 (210 × 297 mm) · 4+4 · 1 arba 2 lenkimai · 130 g kreidinis</span></div></div>' +
+        "</div>";
+    } else if (item.id === "vizitines") {
+      const ad = comp.addonsData;
+      blocksHtml +=
+        '<div class="config-block">' +
+        '<div class="block-head"><h2 class="block-title">Formatas ir popierius</h2></div>' +
+        '<div class="opt-grid"><div class="opt-btn is-active" style="cursor:default;"><span>' +
+        escHtml(comp.format + " · " + comp.paper) +
+        "</span></div></div></div>";
+
+      blocksHtml +=
+        '<div class="config-block">' +
+        '<div class="block-head"><h2 class="block-title">Spalvingumas</h2><span class="block-hint">Bazinė spauda 1–2 d. d.</span></div>' +
+        '<div class="wide-grid">' +
+        ["4+4", "4+0"]
+          .map((c) => {
+            const act = comp.resolvedConfig.color === c;
+            const lbl = c === "4+4" ? "4+4 dvipusė spalvota" : "4+0 vienpusė spalvota";
+            return (
+              '<button type="button" class="opt-btn' +
+              (act ? " is-active" : "") +
+              '" data-indigo-field="color" data-indigo-val="' +
+              escHtml(c) +
+              '"><span>' +
+              escHtml(lbl) +
+              "</span></button>"
+            );
+          })
+          .join("") +
+        "</div></div>";
+
+      blocksHtml +=
+        '<div class="config-block">' +
+        '<div class="block-head"><h2 class="block-title">Laminavimas 1+1</h2><span class="block-hint">Su priedais: 3–4 d. d.</span></div>' +
+        '<div class="opt-grid">' +
+        Object.keys(ad.lamination)
+          .map((k) => {
+            const act = comp.resolvedConfig.lamination === k;
+            return (
+              '<button type="button" class="opt-btn' +
+              (act ? " is-active" : "") +
+              '" data-indigo-field="lamination" data-indigo-val="' +
+              escHtml(k) +
+              '"><span>' +
+              escHtml(ad.lamination[k].label) +
+              "</span></button>"
+            );
+          })
+          .join("") +
+        "</div></div>";
+
+      blocksHtml +=
+        '<div class="config-block">' +
+        '<div class="block-head"><h2 class="block-title">3D UV lakas (44 mic)</h2></div>' +
+        '<div class="opt-grid">' +
+        Object.keys(ad.uv3d)
+          .map((k) => {
+            const act = comp.resolvedConfig.uv3d === k;
+            return (
+              '<button type="button" class="opt-btn' +
+              (act ? " is-active" : "") +
+              '" data-indigo-field="uv3d" data-indigo-val="' +
+              escHtml(k) +
+              '"><span>' +
+              escHtml(ad.uv3d[k].label) +
+              "</span></button>"
+            );
+          })
+          .join("") +
+        "</div></div>";
+
+      const rndOn = Boolean(comp.resolvedConfig.rounding);
+      blocksHtml +=
+        '<div class="config-block">' +
+        '<div class="block-head"><h2 class="block-title">Papildomi darbai</h2></div>' +
+        '<div class="opt-grid">' +
+        '<button type="button" class="opt-btn' +
+        (rndOn ? " is-active" : "") +
+        '" data-indigo-toggle="rounding" aria-pressed="' +
+        (rndOn ? "true" : "false") +
+        '"><span>Kampų apvalinimas</span><span class="opt-check">' +
+        (rndOn ? "✓" : "") +
+        "</span></button>" +
+        "</div></div>";
+    } else if (item.id === "blankai") {
+      blocksHtml +=
+        '<div class="config-block">' +
+        '<div class="block-head"><h2 class="block-title">Specifikacija</h2><span class="block-hint">Indigo PRO kainynas</span></div>' +
+        '<div class="opt-grid"><div class="opt-btn is-active" style="cursor:default;"><span>' +
+        escHtml(comp.format + " · " + comp.color + " · " + comp.paper) +
+        "</span></div></div></div>";
+    } else if (item.id === "uv3d_a3") {
+      blocksHtml +=
+        '<div class="config-block">' +
+        '<div class="block-head"><h2 class="block-title">Lako storis (mikronai)</h2><span class="block-hint">A3 · 1+0</span></div>' +
+        '<div class="opt-grid">' +
+        comp.thicknesses
+          .map((th) => {
+            const act = comp.resolvedConfig.thickness === th.id;
+            return (
+              '<button type="button" class="opt-btn' +
+              (act ? " is-active" : "") +
+              '" data-indigo-field="thickness" data-indigo-val="' +
+              escHtml(th.id) +
+              '"><span>' +
+              escHtml(th.label) +
+              "</span></button>"
+            );
+          })
+          .join("") +
+        "</div></div>";
+    }
+
+    // Measurement Unit selector
+    const unitLabels = {
+      vnt: "vnt.",
+      lapai: item.id === "uv3d_a3" ? "lapai (A3)" : "lapai (A3)",
+    };
+    blocksHtml +=
+      '<div class="config-block">' +
+      '<div class="unit-row">' +
+      '<div><h2 class="block-title">Matavimo vienetas</h2><span class="block-hint">' +
+      (comp.allowedUnits.length > 1
+        ? "Keičia kiekio ir vieneto kainos atvaizdavimą"
+        : "Šiam gaminiui taikomas tik šis vienetas") +
+      "</span></div>" +
+      '<div class="seg-toggle" role="group" aria-label="Matavimo vienetas">' +
+      comp.allowedUnits
+        .map(
+          (u) =>
+            '<button type="button" class="seg-btn' +
+            (u === activeUnit ? " is-active" : "") +
+            '" data-sirma-unit="' +
+            escHtml(u) +
+            '">' +
+            escHtml(unitLabels[u] || u) +
+            "</button>"
+        )
+        .join("") +
+      "</div></div></div>";
+
+    // Source Note Block
+    blocksHtml +=
+      '<div class="info-note">' +
+      "<strong>Oficialus Indigo PRO kainynas:</strong> <code>" +
+      escHtml(comp.sourceFile) +
+      "</code> (visos bazinės kainos be PVM, EUR)." +
+      (comp.conditions
+        ? '<div class="vat-callout">Techninės sąlygos: ' + escHtml(comp.conditions) + "</div>"
+        : "") +
+      "</div>";
+
+    els.configPanel.innerHTML = blocksHtml;
+
+    // Right Column: Tiers + Interpolation
+    const stateKey = item.id + "_indigo";
+    const baseTiers = comp.tiers;
+    const customList = state.sirmaCustomTiers[stateKey] || [];
+    const allTiers = baseTiers.slice();
+
+    for (const c of customList) {
+      const res = E.interpolateTier(baseTiers, c.volume, { allowDecimal: false });
+      if (!res.error && !res.exact && res.tier) allTiers.push(res.tier);
+    }
+    allTiers.sort((a, b) => a.volume - b.volume);
+
+    let activeKey = state.sirmaActiveKeys[stateKey];
+    if (!allTiers.some((t) => t.key === activeKey)) {
+      const defMatch = allTiers.find((t) => t.rawQty === meta.defaultQty);
+      activeKey = defMatch ? defMatch.key : allTiers[0] ? allTiers[0].key : "";
+      state.sirmaActiveKeys[stateKey] = activeKey;
+    }
+
+    const activeTier = allTiers.find((t) => t.key === activeKey) || allTiers[0];
+    const settings = getTabSettings();
+
+    els.tiersContainer.classList.remove("is-hidden");
+    els.customQtyForm.classList.remove("is-hidden");
+    els.customQtyInput.placeholder =
+      activeUnit === "lapai"
+        ? "Nuosavas kiekis (A3 lapų, pvz., 250)"
+        : "Nuosavas tiražas (pvz., 750)";
+    els.customQtyInput.step = "1";
+    els.customQtyInput.min = "1";
+
+    els.qtyColHead.textContent = activeUnit === "lapai" ? "Kiekis (A3 lapai)" : "Tiražas";
+    els.internalColHead.textContent = "Terminas, bazė ir marža";
+
+    renderTierRows(allTiers, activeTier ? activeTier.key : "", settings, {
+      unitLabel: activeUnit === "lapai" ? "lapų" : "vnt.",
+      unitDenom: activeTier ? activeTier.unitDenom : "vnt.",
+    });
+
+    if (activeTier) {
+      const pricing = E.evaluatePricing(activeTier.basePrice, activeTier.volume, settings);
+      els.formulaText.textContent = E.formatFormulaLine(
+        pricing,
+        "Indigo PRO bazė (" + comp.sourceFile + ")"
+      );
+
+      renderFooter({
+        productTitle: comp.productTitle,
+        qtyDisplay: activeTier.displayQtyLabel,
+        unitDenom: activeTier.unitDenom,
+        interpolated: activeTier.interpolated,
+        leadTime: activeTier.leadTime || "",
+        specLines: comp.specLines,
+        specShortLine: comp.specShort,
+        pricing,
+      });
+    } else {
+      els.formulaText.textContent = "—";
+      renderFooter(null);
+    }
+  }
+
+  async function renderTab2() {
     try {
-      sirma = await ensureSirmaData();
+      await ensureTab2Data();
     } catch (err) {
       els.configPanel.innerHTML =
-        '<div class="quote-card"><h2 class="quote-heading">Klaida kraunant sirma.lt duomenis</h2><p class="quote-desc">' +
+        '<div class="quote-card"><h2 class="quote-heading">Klaida kraunant duomenis</h2><p class="quote-desc">' +
         escHtml(err.message) +
         "</p></div>";
       renderFooter(null);
       return;
     }
 
-    const products = sirma.products || [];
-    const product = products.find((p) => p.id === state.sirmaProductId) || products[0];
-    state.sirmaProductId = product.id;
+    const catalog = getTab2Catalog();
+    const item = catalog.find((p) => p.id === state.sirmaProductId) || catalog[0];
+    state.sirmaProductId = item.id;
 
+    const activeSrc = getActiveTab2Source(item);
+    if (activeSrc === "indigo" && item.hasIndigoExcel) {
+      renderIndigoExcelMode(item);
+      return;
+    }
+
+    // SIRMA.LT MODE
+    const product = item.sirmaProduct;
+    els.headerSourcePill.textContent = "sirma.lt viešos lentelės";
+    els.headerSourcePill.classList.add("is-outline");
     els.headerMeta.textContent =
-      "Tikrinta " +
-      sirma.checkedAt +
-      " · " +
-      sirma.summary.pricedProducts +
-      " su kaina, " +
-      sirma.summary.quoteOnlyProducts +
-      " tik užklausa";
+      "sirma.lt tikrinta " +
+      state.sirmaData.checkedAt +
+      " · 5 Indigo PRO kainynai, " +
+      state.sirmaData.summary.pricedProducts +
+      " sirma.lt";
 
     // QUOTE-ONLY PRODUCT (ZERO FABRICATED NUMBERS!)
-    if (!product.hasPublicPrices) {
+    if (!product || !product.hasPublicPrices) {
       els.configPanel.innerHTML =
         '<div class="quote-card">' +
         '<span class="quote-badge">Tik individuali užklausa</span>' +
         '<h2 class="quote-heading">' +
-        escHtml(product.name) +
+        escHtml(item.name) +
         " — sirma.lt viešos kainos nėra (tik užklausa)</h2>" +
         '<p class="quote-desc">' +
-        escHtml(product.note) +
+        escHtml(product ? product.note : "") +
         "</p>" +
         '<p class="quote-desc">Griežta skaičiuoklės taisyklė: dirbtinės ar formule sugeneruotos kainos šiam gaminiui nerodomos.</p>' +
         '<div class="quote-meta">' +
         "<span>Tikrinta: <strong>" +
-        escHtml(product.checkedAt) +
+        escHtml(product ? product.checkedAt : "") +
         "</strong></span>" +
-        '<span>Šaltinis: <a href="' +
-        escHtml(product.url) +
-        '" target="_blank" rel="noopener noreferrer">' +
-        escHtml(product.url) +
-        "</a></span>" +
+        (product
+          ? '<span>Šaltinis: <a href="' +
+            escHtml(product.url) +
+            '" target="_blank" rel="noopener noreferrer">' +
+            escHtml(product.url) +
+            "</a></span>"
+          : "") +
         "</div>" +
         "</div>";
 
       els.formulaText.textContent = "sirma.lt viešos kainos nėra (tik užklausa) — formulė netaikoma.";
       els.customQtyForm.classList.add("is-hidden");
       els.tiersContainer.classList.add("is-hidden");
-      renderFooter({ productTitle: product.name, pricing: null });
+      renderFooter({ productTitle: item.name, pricing: null });
       return;
     }
 
@@ -784,8 +1259,7 @@
 
     const activeAddons = state.sirmaAddons[product.id] || {};
 
-    // Build Left Configurator blocks
-    let blocksHtml = "";
+    let blocksHtml = buildSourceSwitchHtml(item, "sirma");
 
     // 1. Format / Type block
     if (rec.groups.formats.length > 1) {
@@ -878,7 +1352,7 @@
         "</div></div>";
     }
 
-    // 4. Add-ons block (strictly real sirma.lt table add-ons)
+    // 4. Add-ons block
     if (variant.addonDefs && variant.addonDefs.length) {
       blocksHtml +=
         '<div class="config-block">' +
@@ -908,7 +1382,7 @@
         "</div></div>";
     }
 
-    // 5. Measurement Unit selector block (vnt. / lapai / m²)
+    // 5. Measurement Unit selector
     const unitLabels = {
       vnt: "vnt.",
       lapai: product.sheetUnitLabel === "lapelių" ? "lapai (lapeliai)" : "lapai (A3)",
@@ -955,18 +1429,17 @@
       escHtml(product.checkedAt) +
       ")<br>" +
       escHtml(product.note) +
-      (product.vatNote
-        ? '<div class="vat-callout">' + escHtml(product.vatNote) + "</div>"
-        : "") +
+      (product.vatNote ? '<div class="vat-callout">' + escHtml(product.vatNote) + "</div>" : "") +
       "</div>";
 
     els.configPanel.innerHTML = blocksHtml;
 
     // Build Right Tiers
+    const stateKey = product.id + "_sirma";
     const baseTiers = E.computeSirmaTiers(product, variant, activeAddons, activeUnit);
     const isSizeList = product.mode === "size_list";
     const allowInterp = !isSizeList || activeUnit === "m2";
-    const customList = state.sirmaCustomTiers[product.id] || [];
+    const customList = state.sirmaCustomTiers[stateKey] || [];
     const allTiers = baseTiers.slice();
 
     if (allowInterp) {
@@ -982,12 +1455,12 @@
       }
     }
 
-    let activeKey = state.sirmaActiveKeys[product.id];
+    let activeKey = state.sirmaActiveKeys[stateKey];
     if (!allTiers.some((t) => t.key === activeKey)) {
       const defKey = isSizeList ? product.defaultSize : String(product.defaultQty);
       const defMatch = allTiers.find((t) => t.key === defKey);
       activeKey = defMatch ? defMatch.key : allTiers[0] ? allTiers[0].key : "";
-      state.sirmaActiveKeys[product.id] = activeKey;
+      state.sirmaActiveKeys[stateKey] = activeKey;
     }
 
     const activeTier = allTiers.find((t) => t.key === activeKey) || allTiers[0];
@@ -1070,11 +1543,11 @@
   async function renderAll() {
     els.customQtyErr.classList.add("is-hidden");
     els.customQtyErr.textContent = "";
-    if (state.activeTab === "sirma" && !state.sirmaData) {
+    if (state.activeTab === "sirma" && (!state.sirmaData || !state.stdData || !state.uv3dData)) {
       try {
-        await ensureSirmaData();
+        await ensureTab2Data();
       } catch (_) {
-        // Error handled in renderSirmaTab
+        // Error handled inside renderTab2
       }
     }
     syncInternalBarControls();
@@ -1082,7 +1555,7 @@
     if (state.activeTab === "foil") {
       await renderFoilTab();
     } else {
-      await renderSirmaTab();
+      await renderTab2();
     }
   }
 
@@ -1097,7 +1570,7 @@
       renderAll();
     });
 
-    // Sirma Filter Pills
+    // Tab 2 Filter Pills
     els.sirmaFilters.addEventListener("click", (e) => {
       const btn = e.target.closest(".filter-btn[data-filter]");
       if (!btn) return;
@@ -1105,7 +1578,7 @@
       renderTabsAndProductStrip();
     });
 
-    // Sirma Quick Search
+    // Tab 2 Quick Search
     els.sirmaSearchInput.addEventListener("input", () => {
       state.sirmaSearch = els.sirmaSearchInput.value;
       renderTabsAndProductStrip();
@@ -1129,7 +1602,15 @@
       const sirmaBtn = e.target.closest("[data-sirma-id]");
       if (sirmaBtn) {
         const pid = sirmaBtn.dataset.sirmaId;
-        if (pid === state.sirmaProductId) return;
+        if (state.sirmaFilter === "sirma" && E.INDIGO_EXCEL_PRODUCTS[pid]) {
+          state.tab2Source[pid] = "sirma";
+        } else if (state.sirmaFilter === "indigo" && E.INDIGO_EXCEL_PRODUCTS[pid]) {
+          state.tab2Source[pid] = "indigo";
+        }
+        if (pid === state.sirmaProductId) {
+          renderTab2();
+          return;
+        }
         state.sirmaProductId = pid;
         renderAll();
       }
@@ -1151,6 +1632,33 @@
         return;
       }
 
+      // Tab 2: Source Switcher (Indigo PRO Excel vs sirma.lt)
+      const srcBtn = e.target.closest("[data-tab2-src]");
+      if (srcBtn) {
+        state.tab2Source[state.sirmaProductId] = srcBtn.dataset.tab2Src;
+        renderTab2();
+        return;
+      }
+
+      // Tab 2: Indigo PRO Excel field
+      const indOpt = e.target.closest("[data-indigo-field]");
+      if (indOpt && !indOpt.disabled) {
+        const cfg = getIndigoConfig(state.sirmaProductId);
+        cfg[indOpt.dataset.indigoField] = indOpt.dataset.indigoVal;
+        renderTab2();
+        return;
+      }
+
+      // Tab 2: Indigo PRO Excel toggle (e.g. rounding)
+      const indToggle = e.target.closest("[data-indigo-toggle]");
+      if (indToggle) {
+        const cfg = getIndigoConfig(state.sirmaProductId);
+        const fld = indToggle.dataset.indigoToggle;
+        cfg[fld] = !cfg[fld];
+        renderTab2();
+        return;
+      }
+
       // Tab 2: Sirma variant field (formatId / paper / color)
       const sirmaOpt = e.target.closest("[data-sirma-field]");
       if (sirmaOpt && !sirmaOpt.disabled) {
@@ -1162,7 +1670,7 @@
         const desired = { ...(state.sirmaSelections[product.id] || {}), [field]: val };
         const rec = E.reconcileSirmaVariant(product, desired, field);
         state.sirmaSelections[product.id] = rec.selection;
-        renderSirmaTab();
+        renderTab2();
         return;
       }
 
@@ -1172,7 +1680,7 @@
         const id = addonBtn.dataset.sirmaAddon;
         const cur = state.sirmaAddons[state.sirmaProductId] || {};
         state.sirmaAddons[state.sirmaProductId] = { ...cur, [id]: !cur[id] };
-        renderSirmaTab();
+        renderTab2();
         return;
       }
 
@@ -1180,7 +1688,7 @@
       const unitBtn = e.target.closest("[data-sirma-unit]");
       if (unitBtn) {
         state.sirmaUnits[state.sirmaProductId] = unitBtn.dataset.sirmaUnit;
-        renderSirmaTab();
+        renderTab2();
       }
     });
 
@@ -1276,8 +1784,10 @@
         state.foilActiveKey = key;
         renderFoilTab();
       } else {
-        state.sirmaActiveKeys[state.sirmaProductId] = key;
-        renderSirmaTab();
+        const item = getTab2Catalog().find((x) => x.id === state.sirmaProductId);
+        const src = getActiveTab2Source(item);
+        state.sirmaActiveKeys[state.sirmaProductId + "_" + src] = key;
+        renderTab2();
       }
     });
 
@@ -1311,9 +1821,42 @@
         return;
       }
 
-      // Tab 2: Sirma interpolation
-      const products = (state.sirmaData && state.sirmaData.products) || [];
-      const product = products.find((p) => p.id === state.sirmaProductId);
+      // Tab 2 interpolation
+      const item = getTab2Catalog().find((x) => x.id === state.sirmaProductId);
+      if (!item) return;
+      const src = getActiveTab2Source(item);
+      const stateKey = item.id + "_" + src;
+
+      if (src === "indigo" && item.hasIndigoExcel) {
+        const activeUnit = state.sirmaUnits[item.id] || item.excelMeta.defaultUnit;
+        const comp = E.computeIndigoExcelProduct(
+          state.stdData,
+          state.uv3dData,
+          item.id,
+          getIndigoConfig(item.id),
+          activeUnit
+        );
+        if (!comp) return;
+        const res = E.interpolateTier(comp.tiers, raw, { allowDecimal: false });
+        if (res.error) {
+          els.customQtyErr.textContent = res.error;
+          els.customQtyErr.classList.remove("is-hidden");
+          return;
+        }
+        if (!res.exact) {
+          const list = state.sirmaCustomTiers[stateKey] || [];
+          if (!list.some((x) => x.volume === res.tier.volume)) {
+            list.push({ volume: res.tier.volume });
+            state.sirmaCustomTiers[stateKey] = list;
+          }
+        }
+        state.sirmaActiveKeys[stateKey] = res.tier.key;
+        els.customQtyInput.value = "";
+        renderTab2();
+        return;
+      }
+
+      const product = item.sirmaProduct;
       if (!product || !product.hasPublicPrices) return;
       const rec = E.reconcileSirmaVariant(product, state.sirmaSelections[product.id], null);
       const activeUnit = state.sirmaUnits[product.id] || product.defaultUnit;
@@ -1331,15 +1874,15 @@
         return;
       }
       if (!res.exact) {
-        const list = state.sirmaCustomTiers[product.id] || [];
+        const list = state.sirmaCustomTiers[stateKey] || [];
         if (!list.some((x) => Math.abs(x.volume - res.tier.volume) < 1e-6 && x.isM2 === isM2)) {
           list.push({ volume: res.tier.volume, isM2 });
-          state.sirmaCustomTiers[product.id] = list;
+          state.sirmaCustomTiers[stateKey] = list;
         }
       }
-      state.sirmaActiveKeys[product.id] = res.tier.key;
+      state.sirmaActiveKeys[stateKey] = res.tier.key;
       els.customQtyInput.value = "";
-      renderSirmaTab();
+      renderTab2();
     });
 
     // Copy Offer (Strictly clean client text)
@@ -1376,8 +1919,8 @@
   async function init() {
     applyUrlParams();
     bindEvents();
-    // Preload sirma metadata in background so switching to Tab 2 is instant
-    ensureSirmaData().catch(() => {});
+    // Preload Tab 2 datasets in background so switching tabs is instant
+    ensureTab2Data().catch(() => {});
     await renderAll();
   }
 

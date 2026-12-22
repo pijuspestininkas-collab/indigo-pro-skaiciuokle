@@ -11,10 +11,67 @@
     },
     {
       id: "sirma",
-      label: "Indigo PRO spauda (sirma.lt kainos)",
-      shortLabel: "Indigo PRO (sirma.lt)",
+      label: "Indigo PRO spauda (kainynai ir sirma.lt)",
+      shortLabel: "Indigo PRO spauda",
     },
   ];
+
+  // Official Indigo PRO Excel price lists attached to Tab 2
+  const INDIGO_EXCEL_PRODUCTS = {
+    skrajutes: {
+      id: "skrajutes",
+      name: "Skrajutės",
+      sourceFile: "kainynas 2025 02 26.xlsx",
+      sourceShort: "Indigo PRO (2025-02-26)",
+      defaultConfig: { format: "A5", color: "4+4", folding: "none" },
+      defaultQty: 1000,
+      allowedUnits: ["vnt", "lapai"],
+      defaultUnit: "vnt",
+      sheetYield: { A6: 8, A5: 4, A4: 2, A3: 1 },
+    },
+    lankstinukai: {
+      id: "lankstinukai",
+      name: "Lankstinukai",
+      sourceFile: "kainynas 2025 02 26.xlsx",
+      sourceShort: "Indigo PRO (2025-02-26)",
+      defaultConfig: { format: "A4", color: "4+4", folding: "1_2_folds" },
+      defaultQty: 1000,
+      allowedUnits: ["vnt", "lapai"],
+      defaultUnit: "vnt",
+      sheetYield: { A4: 2 },
+    },
+    vizitines: {
+      id: "vizitines",
+      name: "Vizitinės kortelės",
+      sourceFile: "kainynas 2025 02 26.xlsx",
+      sourceShort: "Indigo PRO (2025-02-26)",
+      defaultConfig: { color: "4+4", lamination: "none", uv3d: "none", rounding: false },
+      defaultQty: 500,
+      allowedUnits: ["vnt"],
+      defaultUnit: "vnt",
+    },
+    blankai: {
+      id: "blankai",
+      name: "Firminiai blankai",
+      sourceFile: "kainynas 2025 02 26.xlsx",
+      sourceShort: "Indigo PRO (2025-02-26)",
+      defaultConfig: {},
+      defaultQty: 1000,
+      allowedUnits: ["vnt", "lapai"],
+      defaultUnit: "vnt",
+      sheetYield: { A4: 2 },
+    },
+    uv3d_a3: {
+      id: "uv3d_a3",
+      name: "3D UV lakavimas (A3)",
+      sourceFile: "3D UV lakavimo kainos-IND-0.xls",
+      sourceShort: "Indigo PRO 3D UV (A3)",
+      defaultConfig: { thickness: "61mic" },
+      defaultQty: 100,
+      allowedUnits: ["lapai", "vnt"],
+      defaultUnit: "lapai",
+    },
+  };
 
   // Tab 1: 7 verified ChromaPrint gold-foil JSON products
   const FOIL_PRODUCTS = [
@@ -607,6 +664,249 @@
     return canSheets ? ["vnt", "lapai"] : ["vnt"];
   }
 
+  // ==================== TAB 2: INDIGO PRO OFFICIAL EXCEL PRICE LISTS ====================
+
+  function computeIndigoExcelProduct(stdData, uvData, productId, cfg, activeUnit) {
+    const unit = activeUnit || (INDIGO_EXCEL_PRODUCTS[productId] && INDIGO_EXCEL_PRODUCTS[productId].defaultUnit) || "vnt";
+
+    if (productId === "skrajutes" || productId === "lankstinukai") {
+      if (!stdData || !stdData.products || !stdData.products.flyers) return null;
+      const prod = stdData.products.flyers;
+      const isFoldedOnly = productId === "lankstinukai";
+      const variants = isFoldedOnly
+        ? prod.variants.filter((v) => v.folding === "1_2_folds")
+        : prod.variants;
+
+      let format = isFoldedOnly ? "A4" : (cfg && cfg.format) || "A5";
+      let color = isFoldedOnly ? "4+4" : (cfg && cfg.color) || "4+4";
+      let folding = isFoldedOnly ? "1_2_folds" : (cfg && cfg.folding) || "none";
+
+      const fmtVariants = variants.filter((v) => v.format === format);
+      const validColors = Array.from(new Set(fmtVariants.map((v) => v.color)));
+      if (!validColors.includes(color)) color = validColors[0];
+
+      const colVariants = fmtVariants.filter((v) => v.color === color);
+      const validFoldings = Array.from(new Set(colVariants.map((v) => v.folding)));
+      if (!validFoldings.includes(folding)) folding = validFoldings[0];
+
+      const variant = colVariants.find((v) => v.folding === folding) || colVariants[0] || variants[0];
+      const perA3 = (INDIGO_EXCEL_PRODUCTS.skrajutes.sheetYield && INDIGO_EXCEL_PRODUCTS.skrajutes.sheetYield[variant.format]) || 2;
+
+      const tiers = prod.volumes.map((rawQty, idx) => {
+        const basePrice = Number(variant.prices[idx]);
+        const isOffset = variant.offsetFrom != null && rawQty >= variant.offsetFrom;
+        const productionType = isOffset ? "Ofsetinė" : "Skaitmeninė";
+        const leadTime = isOffset ? "3–4 d. d." : "1–2 d. d.";
+
+        let cheaperHint = null;
+        if (idx + 1 < prod.volumes.length && Number(variant.prices[idx + 1]) < basePrice) {
+          cheaperHint = {
+            targetQty: prod.volumes[idx + 1],
+            targetBasePrice: Number(variant.prices[idx + 1]),
+          };
+        }
+
+        const isLapai = unit === "lapai";
+        const displayQty = isLapai ? Math.max(1, Math.ceil(rawQty / perA3)) : rawQty;
+
+        return {
+          key: String(rawQty),
+          volume: displayQty,
+          rawQty,
+          displayQtyLabel: isLapai ? formatInt(displayQty) + " A3 lapų" : formatInt(rawQty) + " vnt.",
+          subQtyLabel: isLapai ? formatInt(rawQty) + " vnt. (" + perA3 + " vnt./A3)" : "",
+          unitDenom: isLapai ? "A3 lapas" : "vnt.",
+          basePrice,
+          productionType,
+          leadTime,
+          offsetFrom: variant.offsetFrom,
+          cheaperHint,
+          sourceLabel: "Indigo PRO bazė",
+          sourceFile: stdData.source || "kainynas 2025 02 26.xlsx",
+          interpolated: false,
+        };
+      });
+
+      return {
+        productTitle: isFoldedOnly ? "Lankstinukai" : "Skrajutės",
+        sourceFile: stdData.source || "kainynas 2025 02 26.xlsx",
+        paper: prod.paper,
+        resolvedConfig: { format: variant.format, color: variant.color, folding: variant.folding },
+        formats: Array.from(new Set(variants.map((v) => v.format))),
+        validColors,
+        validFoldings,
+        allowedUnits: ["vnt", "lapai"],
+        tiers,
+        specLines: [
+          "Formatas: " + variant.format + " (" + variant.dims + ")",
+          "Popierius: " + prod.paper,
+          "Spalvingumas: " + variant.color,
+          "Lenkimas: " + (variant.folding === "1_2_folds" ? "1 arba 2 lenkimai" : "Be lenkimo"),
+        ],
+        specShort:
+          variant.format +
+          " (" +
+          variant.dims +
+          ") · " +
+          prod.paper +
+          " · " +
+          variant.color +
+          (variant.folding === "1_2_folds" ? " · 1–2 lenkimai" : ""),
+      };
+    }
+
+    if (productId === "vizitines") {
+      if (!stdData || !stdData.products || !stdData.products.business_cards) return null;
+      const prod = stdData.products.business_cards;
+      const color = cfg && cfg.color === "4+0" ? "4+0" : "4+4";
+      const lamination = cfg && prod.addons.lamination[cfg.lamination] ? cfg.lamination : "none";
+      const uv3d = cfg && prod.addons.uv3d[cfg.uv3d] ? cfg.uv3d : "none";
+      const rounding = Boolean(cfg && cfg.rounding);
+
+      const hasAddon = lamination !== "none" || uv3d !== "none" || rounding;
+      const leadTime = hasAddon ? prod.addon_lead_time : prod.base_lead_time;
+      const productionType = "Skaitmeninė";
+
+      const baseArr = prod.base_prices[color];
+      const lamArr = prod.addons.lamination[lamination].prices;
+      const uvArr = prod.addons.uv3d[uv3d].prices;
+      const rndArr = rounding ? prod.addons.rounding.prices : [0, 0, 0, 0, 0];
+
+      const tiers = prod.volumes.map((rawQty, idx) => ({
+        key: String(rawQty),
+        volume: rawQty,
+        rawQty,
+        displayQtyLabel: formatInt(rawQty) + " vnt.",
+        subQtyLabel: "",
+        unitDenom: "vnt.",
+        basePrice: round2(baseArr[idx] + lamArr[idx] + uvArr[idx] + rndArr[idx]),
+        productionType,
+        leadTime,
+        offsetFrom: null,
+        sourceLabel: "Indigo PRO bazė",
+        sourceFile: stdData.source || "kainynas 2025 02 26.xlsx",
+        interpolated: false,
+      }));
+
+      const addonsText = [];
+      if (lamination !== "none") addonsText.push("Laminavimas: " + prod.addons.lamination[lamination].label);
+      if (uv3d !== "none") addonsText.push("3D UV: " + prod.addons.uv3d[uv3d].label);
+      if (rounding) addonsText.push("Kampų apvalinimas");
+
+      const specLines = [
+        "Formatas: " + prod.format,
+        "Popierius: " + prod.paper,
+        "Spalvingumas: " + color,
+      ];
+      if (addonsText.length) specLines.push("Papildomi darbai: " + addonsText.join(", "));
+
+      return {
+        productTitle: prod.name,
+        sourceFile: stdData.source || "kainynas 2025 02 26.xlsx",
+        paper: prod.paper,
+        format: prod.format,
+        addonsData: prod.addons,
+        resolvedConfig: { color, lamination, uv3d, rounding },
+        allowedUnits: ["vnt"],
+        tiers,
+        specLines,
+        specShort:
+          prod.format +
+          " · " +
+          prod.paper +
+          " · " +
+          color +
+          (addonsText.length ? " · " + addonsText.join(", ") : ""),
+      };
+    }
+
+    if (productId === "blankai") {
+      if (!stdData || !stdData.products || !stdData.products.letterheads) return null;
+      const prod = stdData.products.letterheads;
+      const isLapai = unit === "lapai";
+
+      const tiers = prod.volumes.map((rawQty, idx) => {
+        const basePrice = Number(prod.prices[idx]);
+        const isOffset = prod.offsetFrom != null && rawQty >= prod.offsetFrom;
+        const productionType = isOffset ? "Ofsetinė" : "Skaitmeninė";
+        const leadTime = isOffset ? "3–4 d. d." : "1–2 d. d.";
+        const displayQty = isLapai ? Math.max(1, Math.ceil(rawQty / 2)) : rawQty;
+
+        return {
+          key: String(rawQty),
+          volume: displayQty,
+          rawQty,
+          displayQtyLabel: isLapai ? formatInt(displayQty) + " A3 lapų" : formatInt(rawQty) + " vnt.",
+          subQtyLabel: isLapai ? formatInt(rawQty) + " vnt. (2 vnt./A3)" : "",
+          unitDenom: isLapai ? "A3 lapas" : "vnt.",
+          basePrice,
+          productionType,
+          leadTime,
+          offsetFrom: prod.offsetFrom,
+          sourceLabel: "Indigo PRO bazė",
+          sourceFile: stdData.source || "kainynas 2025 02 26.xlsx",
+          interpolated: false,
+        };
+      });
+
+      return {
+        productTitle: prod.name,
+        sourceFile: stdData.source || "kainynas 2025 02 26.xlsx",
+        paper: prod.paper,
+        format: prod.format + " (" + prod.dims + ")",
+        color: prod.color,
+        resolvedConfig: {},
+        allowedUnits: ["vnt", "lapai"],
+        tiers,
+        specLines: [
+          "Formatas: " + prod.format + " (" + prod.dims + ")",
+          "Popierius: " + prod.paper,
+          "Spalvingumas: " + prod.color,
+        ],
+        specShort: prod.format + " (" + prod.dims + ") · " + prod.paper + " · " + prod.color,
+      };
+    }
+
+    if (productId === "uv3d_a3") {
+      if (!uvData || !Array.isArray(uvData.thicknesses)) return null;
+      const tId = (cfg && cfg.thickness) || "61mic";
+      const th = uvData.thicknesses.find((x) => x.id === tId) || uvData.thicknesses[0];
+      const isLapai = unit !== "vnt";
+
+      const tiers = uvData.volumes.map((rawQty, idx) => ({
+        key: String(rawQty),
+        volume: rawQty,
+        rawQty,
+        displayQtyLabel: formatInt(rawQty) + (isLapai ? " lapų" : " vnt."),
+        subQtyLabel: th.short + " · 1+0",
+        unitDenom: isLapai ? "lapas" : "vnt.",
+        basePrice: Number(th.prices[idx]),
+        productionType: th.short + " · 1+0",
+        leadTime: "1–3 d. d.",
+        sourceLabel: "Indigo PRO 3D UV",
+        sourceFile: uvData.source || "3D UV lakavimo kainos-IND-0.xls",
+        interpolated: false,
+      }));
+
+      return {
+        productTitle: uvData.name || "3D UV lakavimas (A3)",
+        sourceFile: uvData.source || "3D UV lakavimo kainos-IND-0.xls",
+        conditions: uvData.conditions,
+        thicknesses: uvData.thicknesses,
+        resolvedConfig: { thickness: th.id },
+        allowedUnits: ["lapai", "vnt"],
+        tiers,
+        specLines: [
+          "Techninės sąlygos: " + uvData.conditions,
+          "Lako storis: " + th.label,
+        ],
+        specShort: "A3 (1+0, iki 10 % ploto, maks. 0,45 mm) · " + th.label,
+      };
+    }
+
+    return null;
+  }
+
   // ==================== INTERPOLATION & PRICING MATH ====================
 
   function interpolateTier(tiers, rawQty, opts) {
@@ -657,16 +957,37 @@
       areaM2: isDecimal ? val : undefined,
       displayQtyLabel: isDecimal
         ? formatArea(val) + " m²"
-        : formatInt(val) + " " + (upper.unitDenom === "A3 lapas" ? "A3 lapų" : upper.unitDenom === "lapelis" ? "lapelių" : "vnt."),
+        : formatInt(val) +
+          " " +
+          (upper.unitDenom === "A3 lapas"
+            ? "A3 lapų"
+            : upper.unitDenom === "lapas"
+            ? "lapų"
+            : upper.unitDenom === "lapelis"
+            ? "lapelių"
+            : "vnt."),
       subQtyLabel: "Tiesinė interpoliacija",
       unitDenom: upper.unitDenom || "vnt.",
       basePrice,
       sourceLabel: upper.sourceLabel || lower.sourceLabel,
+      sourceFile: upper.sourceFile || lower.sourceFile,
       url: upper.url || lower.url,
       checkedAt: upper.checkedAt || lower.checkedAt,
       interpolated: true,
       interpolatedFrom: [lower.volume, upper.volume],
     };
+
+    if (upper.productionType || lower.productionType) {
+      if (upper.offsetFrom != null) {
+        const isOffset = val >= upper.offsetFrom;
+        result.productionType = isOffset ? "Ofsetinė" : "Skaitmeninė";
+        result.leadTime = isOffset ? "3–4 d. d." : "1–2 d. d.";
+        result.offsetFrom = upper.offsetFrom;
+      } else {
+        result.productionType = upper.productionType || lower.productionType;
+        result.leadTime = upper.leadTime || lower.leadTime;
+      }
+    }
 
     return { exact: false, tier: result };
   }
@@ -772,6 +1093,9 @@
         ctx.qtyDisplay +
         (ctx.interpolated ? " (interpoliuotas kiekis)" : "")
     );
+    if (ctx.leadTime) {
+      lines.push("Gamybos terminas: " + ctx.leadTime);
+    }
     if (ctx.pricing.isPartner && ctx.pricing.discountPct > 0) {
       lines.push("Taikyta partnerio nuolaida: " + String(ctx.pricing.discountPct).replace(".", ",") + " %");
     }
@@ -792,6 +1116,7 @@
     VAT_RATE,
     TABS,
     FOIL_PRODUCTS,
+    INDIGO_EXCEL_PRODUCTS,
     PARAM_LABELS,
     FORMAT_META,
     VALUE_LABELS,
@@ -806,6 +1131,7 @@
     reconcileSirmaVariant,
     computeSirmaTiers,
     getAvailableUnitsForSirma,
+    computeIndigoExcelProduct,
     interpolateTier,
     evaluatePricing,
     formatFormulaLine,

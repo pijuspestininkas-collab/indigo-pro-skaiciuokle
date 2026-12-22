@@ -17,10 +17,15 @@ Remiasi 7 dinamiškai per `fetch()` užkraunamais `chromaprint.lt` grynosios kai
 - `data/aplankai-aukso-folija.json` (`prod_75lux`) — Aplankai (su GC1 300 g išimčių valdymu)
 - `data/plano-plakatai-aukso-folija.json` (`prod_55lux`) — Plakatai SRA3 / A2+ / B2+
 
-### 2 langas · Indigo PRO spauda (`sirma.lt` kainos)
-Remiasi `data/sirma-kainos.json` failu su **615 patvirtintų viešų `sirma.lt` kainų įrašų** (be PVM, EUR, tikrinta `2026-12-22`, kiekvienam įrašui išsaugotas tikslus `sirma.lt` URL):
-- **11 gaminių su viešomis lentelėmis:** Skrajutės, Lankstinukai, Vizitinės kortelės (6 serijos), Plakatai (A4–A0), Firminiai blankai, Užrašų lapeliai (bloknotai), 2027 m. kalendoriai, Kvietimai (tik orientacinė vestuvinių 14×10 cm lentelė), Aplankai, Tentai (20 standartinių dydžių), Spauda ant drobės (43 dydžiai, perskaičiuota iš su PVM į be PVM).
-- **7 gaminiai be viešos kainos (`sirma.lt viešos kainos nėra (tik užklausa)`):** Atvirukai, Katalogai, Bukletai, Lipdukai, Viniliniai lipdukai, Plėvelių pjaustymas, Vėliavos.
+### 2 langas · Indigo PRO spauda (kainynai ir `sirma.lt`)
+Sujungia abu oficialius Indigo PRO kainoraščius ir patikrintas viešas `sirma.lt` lenteles (EUR be PVM):
+- **Oficialūs Indigo PRO kainynai (5 gaminiai):**
+  - `data/standartine-spauda.json` (`kainynas 2025 02 26.xlsx`): Skrajutės (130 g A6–A3), Lankstinukai (A4 4+4, 1–2 lenkimai), Vizitinės kortelės (90×50 mm 350 g silk + laminavimas 1+1 + 3D UV 44 mic + kampų apvalinimas), Firminiai blankai (A4 90 g) — su skaitmeninės (`1–2 d. d.`) ir ofsetinės (`3–4 d. d.`) spaudos terminais.
+  - `data/3d-uv-lakavimas.json` (`3D UV lakavimo kainos-IND-0.xls`): 3D UV lakavimas (A3, 1+0, iki 10 % ploto, maks. 0,45 mm, 5–1 000 lapų, 22 / 36 / 61 / 80 / 100 mic).
+  - Gaminiams, kuriems egzistuoja abu kainoraščiai (Skrajutės, Lankstinukai, Vizitinės kortelės, Firminiai blankai), konfigūratoriuje vienu paspaudimu galima perjungti tarp `Indigo PRO (2025-02-26)` ir `sirma.lt` kainyno.
+- **Patikrintos viešos `sirma.lt` lentelės (`data/sirma-kainos.json`, 615 įrašų, tikrinta `2026-12-22`):**
+  - 11 gaminių su viešomis lentelėmis: Skrajutės, Lankstinukai, Vizitinės kortelės (6 serijos), Plakatai (A4–A0), Firminiai blankai, Užrašų lapeliai (bloknotai), 2027 m. kalendoriai, Kvietimai (orientacinė vestuvinių 14×10 cm lentelė), Aplankai, Tentai (20 standartinių dydžių), Spauda ant drobės (43 dydžiai, perskaičiuota iš su PVM į be PVM).
+  - 7 gaminiai be viešos kainos (`sirma.lt viešos kainos nėra (tik užklausa)`): Atvirukai, Katalogai, Bukletai, Lipdukai, Viniliniai lipdukai, Plėvelių pjaustymas, Vėliavos.
 
 ## Pagrindinės funkcijos
 - **Skaidri kainos formulė:** `Bazė × Koeficientas × (1 − Nuolaida %) = Be PVM → + 21 % PVM = Su PVM`.

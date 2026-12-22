@@ -52,7 +52,7 @@
 <body>
   <h1>INDIGO PRO · 2 langų skaičiuoklės automatiniai testai</h1>
   <p class="sub">
-    1 langas: 7 ChromaPrint aukso folijos JSON failai · 2 langas: realios viešos sirma.lt kainos (be išgalvotų skaičių).
+    1 langas: 7 ChromaPrint aukso folijos JSON failai · 2 langas: oficialūs Indigo PRO kainynai (kainynas 2025 02 26.xlsx, 3D UV lakavimo kainos-IND-0.xls) ir realios viešos sirma.lt kainos.
   </p>
   <div id="summary" class="summary">Vykdomi testai...</div>
   <div id="output"></div>
@@ -185,8 +185,74 @@
           rec75.params.color + " / " + rec75.params.foil
         );
 
-        // 2. TAB 2: SIRMA.LT REAL PUBLIC PRICES + STRICT QUOTE-ONLY AUDIT
-        group("2 langas · Indigo PRO spauda (realios sirma.lt kainos)");
+        // 2A. TAB 2: OFFICIAL INDIGO PRO EXCEL PRICE LISTS
+        group("2 langas (A) · Oficialūs Indigo PRO kainynai (kainynas 2025 02 26.xlsx ir 3D UV lakavimo kainos-IND-0.xls)");
+
+        const stdData = await loadJson("standartine-spauda");
+        const uv3dData = await loadJson("3d-uv-lakavimas");
+
+        const indFly = E.computeIndigoExcelProduct(stdData, uv3dData, "skrajutes", { format: "A5", color: "4+4", folding: "none" }, "vnt");
+        const indFly4k = indFly.tiers.find((t) => t.rawQty === 4000);
+        const indFly5k = indFly.tiers.find((t) => t.rawQty === 5000);
+        assert(
+          "Indigo PRO Skrajutės A5 4+4 5 000 vnt. = 200,00 € (Ofsetinė 3–4 d. d.) ir užuomina prie 4 000 vnt. (225,00 €)",
+          indFly5k &&
+            approx(indFly5k.basePrice, 200.0, 0.001) &&
+            indFly5k.productionType === "Ofsetinė" &&
+            indFly5k.leadTime === "3–4 d. d." &&
+            indFly4k &&
+            indFly4k.cheaperHint &&
+            indFly4k.cheaperHint.targetQty === 5000,
+          indFly5k ? indFly5k.basePrice.toFixed(2) + " € · " + indFly5k.productionType : "nerasta"
+        );
+
+        const indFold = E.computeIndigoExcelProduct(stdData, uv3dData, "lankstinukai", {}, "vnt");
+        const indFold2k = indFold.tiers.find((t) => t.rawQty === 2000);
+        assert(
+          "Indigo PRO Lankstinukai A4 4+4 (1–2 lenkimai) 2 000 vnt. = 230,00 € (Ofsetinė 3–4 d. d.)",
+          indFold2k && approx(indFold2k.basePrice, 230.0, 0.001) && indFold2k.productionType === "Ofsetinė",
+          indFold2k ? indFold2k.basePrice.toFixed(2) + " € · " + indFold2k.leadTime : "nerasta"
+        );
+
+        const indCards = E.computeIndigoExcelProduct(
+          stdData,
+          uv3dData,
+          "vizitines",
+          { color: "4+4", lamination: "soft_touch", uv3d: "1+0", rounding: true },
+          "vnt"
+        );
+        const indCards500 = indCards.tiers.find((t) => t.rawQty === 500);
+        assert(
+          "Indigo PRO Vizitinės 4+4 500 vnt. + Soft Touch 1+1 + 3D UV 1+0 + apvalinimas = 35 + 18 + 50 + 10 = 113,00 € (3–4 d. d.)",
+          indCards500 && approx(indCards500.basePrice, 113.0, 0.001) && indCards500.leadTime === "3–4 d. d.",
+          indCards500 ? indCards500.basePrice.toFixed(2) + " € · " + indCards500.leadTime : "nerasta"
+        );
+
+        const indBlank = E.computeIndigoExcelProduct(stdData, uv3dData, "blankai", {}, "vnt");
+        const indBlank3k = indBlank.tiers.find((t) => t.rawQty === 3000);
+        assert(
+          "Indigo PRO Firminiai blankai A4 90 g, 3 000 vnt. = 195,00 € (Ofsetinė 3–4 d. d.)",
+          indBlank3k && approx(indBlank3k.basePrice, 195.0, 0.001) && indBlank3k.productionType === "Ofsetinė",
+          indBlank3k ? indBlank3k.basePrice.toFixed(2) + " € · " + indBlank3k.leadTime : "nerasta"
+        );
+
+        const indUv61 = E.computeIndigoExcelProduct(stdData, uv3dData, "uv3d_a3", { thickness: "61mic" }, "lapai");
+        const uv61_100 = indUv61.tiers.find((t) => t.rawQty === 100);
+        const indUv100 = E.computeIndigoExcelProduct(stdData, uv3dData, "uv3d_a3", { thickness: "100mic" }, "lapai");
+        const uv100_1000 = indUv100.tiers.find((t) => t.rawQty === 1000);
+        assert(
+          "Indigo PRO 3D UV lakavimas A3: 100 lapų 61 mic = 50,00 € (0,50 €/lapas); 1 000 lapų 100 mic = 272,00 € (0,272 €/lapas)",
+          uv61_100 &&
+            approx(uv61_100.basePrice, 50.0, 0.001) &&
+            approx(uv61_100.basePrice / 100, 0.5, 0.001) &&
+            uv100_1000 &&
+            approx(uv100_1000.basePrice, 272.0, 0.001) &&
+            approx(uv100_1000.basePrice / 1000, 0.272, 0.001),
+          "50,00 € / 272,00 €"
+        );
+
+        // 2B. TAB 2: SIRMA.LT REAL PUBLIC PRICES + STRICT QUOTE-ONLY AUDIT
+        group("2 langas (B) · Indigo PRO spauda (realios sirma.lt kainos)");
 
         const sirma = await loadJson("sirma-kainos");
         const byId = Object.fromEntries((sirma.products || []).map((p) => [p.id, p]));
@@ -405,22 +471,27 @@
           pricing: E.evaluatePricing(618.02, 1000, { isPartner: false, coeff: 1.2, discountPct: 0, costPct: 100 }),
         });
         const offerTab2 = E.buildClientOfferText({
-          productTitle: "Spauda ant drobės",
-          qtyDisplay: "1 vnt. (60 × 90 cm)",
+          productTitle: "Vizitinės kortelės",
+          qtyDisplay: "500 vnt.",
           unitDenom: "vnt.",
-          specLines: ["Formatas: 60 × 90 cm", "Popierius / medžiaga: Coala Canvas S matinė drobė + 2 cm porėmis"],
+          leadTime: "3–4 d. d.",
+          specLines: ["Formatas: 90 × 50 mm", "Popierius: 350 g kreidinis silk popierius"],
           pricing: partnerEval,
         });
         const combinedOffers = (offerTab1 + "\n" + offerTab2).toLowerCase();
         const noLeak =
           !combinedOffers.includes("sirma") &&
           !combinedOffers.includes("chroma") &&
+          !combinedOffers.includes(".xlsx") &&
+          !combinedOffers.includes(".xls") &&
           !combinedOffers.includes("savikain") &&
           !combinedOffers.includes("marž") &&
           !combinedOffers.includes("koeficient");
         assert(
-          "Kliento pasiūlymo tekstas švarus: nėra vidinės savikainos, maržos, koeficiento, Chroma ar sirma.lt nuorodų",
-          noLeak && offerTab2.includes("Taikyta partnerio nuolaida: 50 %"),
+          "Kliento pasiūlymo tekstas švarus: nėra savikainos, maržos, koeficiento, .xlsx/.xls, Chroma ar sirma.lt nuorodų; rodo terminą",
+          noLeak &&
+            offerTab2.includes("Gamybos terminas: 3–4 d. d.") &&
+            offerTab2.includes("Taikyta partnerio nuolaida: 50 %"),
           noLeak ? "jokių vidinių duomenų" : "Rastas nuotėkis!"
         );
       } catch (err) {
