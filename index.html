@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>INDIGO PRO · Vidinė kainų skaičiuoklė</title>
+  <title>INDIGO PRO · Vidinė kainų skaičiuoklė (MVP 2.0)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -20,18 +20,19 @@
           </h1>
         </div>
         <div class="header-right">
-          <span class="source-pill" id="headerSourcePill">ChromaPrint JSON</span>
-          <span class="header-meta" id="headerMeta">Kraunami duomenys...</span>
+          <span class="sync-pill" id="syncStatusPill">Kraunamas kainoraštis...</span>
+          <span class="source-pill" id="headerSourcePill">1 · Aukso folija</span>
+          <button type="button" class="btn-editor-trigger" id="btnOpenEditor">Redaguoti kainoraštį</button>
         </div>
       </div>
 
-      <!-- 3 PROMINENT, HIGH-CONTRAST WINDOW CARDS -->
-      <nav class="main-tabs" id="mainTabs" role="tablist" aria-label="Skaičiuoklės langai">
-        <button type="button" class="main-tab is-active" data-tab="indigo" role="tab" aria-selected="true">
+      <!-- 2 PROMINENT, HIGH-CONTRAST TOP WINDOWS / TABS -->
+      <nav class="main-tabs main-tabs-2" id="mainTabs" role="tablist" aria-label="Skaičiuoklės langai">
+        <button type="button" class="main-tab is-active" data-tab="foil" role="tab" aria-selected="true">
           <span class="tab-num">1</span>
           <span class="tab-body">
-            <span class="tab-title">Indigo PRO kainoraštis</span>
-            <span class="tab-sub">5 gaminiai · Oficialūs Excel kainynai</span>
+            <span class="tab-title">Spauda su aukso folija (ChromaPrint)</span>
+            <span class="tab-sub">7 patvirtinti chromaprint.lt JSON · kainos be PVM</span>
           </span>
           <span class="tab-state" aria-hidden="true">Aktyvus</span>
         </button>
@@ -39,35 +40,27 @@
         <button type="button" class="main-tab" data-tab="sirma" role="tab" aria-selected="false">
           <span class="tab-num">2</span>
           <span class="tab-body">
-            <span class="tab-title">sirma.lt</span>
-            <span class="tab-sub">sirma.lt · 11 su vieša kaina, 7 užklausa</span>
-          </span>
-          <span class="tab-state" aria-hidden="true">Atidaryti</span>
-        </button>
-
-        <button type="button" class="main-tab" data-tab="foil" role="tab" aria-selected="false">
-          <span class="tab-num">3</span>
-          <span class="tab-body">
-            <span class="tab-title">chromaprint.lt · Aukso folija</span>
-            <span class="tab-sub">chromaprint.lt · 7 aukso folijos gaminiai</span>
+            <span class="tab-title">Indigo PRO spauda (sirma.lt kainos)</span>
+            <span class="tab-sub">615 sirma.lt įrašų + vidiniai Indigo PRO kainynai · be PVM</span>
           </span>
           <span class="tab-state" aria-hidden="true">Atidaryti</span>
         </button>
       </nav>
 
-      <!-- Active window source bar with direct link -->
+      <!-- Active window context & source link -->
       <div class="window-context-bar" id="windowContextBar">
-        <span class="window-context-label" id="windowContextLabel">Aktyvus langas: Indigo PRO kainoraštis</span>
-        <span class="window-context-link" id="windowContextLink">kainynas 2025 02 26.xlsx · 3D UV lakavimo kainos-IND-0.xls</span>
+        <span class="window-context-label" id="windowContextLabel">—</span>
+        <span class="window-context-link" id="windowContextLink">—</span>
       </div>
     </div>
 
-    <!-- Product strip (plus compact sirma.lt filter bar when on Tab 3) -->
+    <!-- Product strip (plus compact Tab 2 filter bar) -->
     <div class="product-strip-wrap">
       <div class="sirma-toolbar is-hidden" id="sirmaToolbar">
-        <div class="filter-pills" id="sirmaFilters" role="group" aria-label="Filtruoti sirma.lt gaminius">
-          <button type="button" class="filter-btn is-active" data-filter="all">Visi (18)</button>
-          <button type="button" class="filter-btn" data-filter="priced">Su vieša kaina (11)</button>
+        <div class="filter-pills" id="sirmaFilters" role="group" aria-label="Filtruoti Indigo PRO spaudos gaminius">
+          <button type="button" class="filter-btn is-active" data-filter="all">Visi (19)</button>
+          <button type="button" class="filter-btn" data-filter="indigo">Indigo PRO kainynai (5)</button>
+          <button type="button" class="filter-btn" data-filter="sirma">sirma.lt (11)</button>
           <button type="button" class="filter-btn" data-filter="quote">Tik užklausa (7)</button>
           <button type="button" class="filter-btn" data-filter="outdoor">Lauko reklama</button>
         </div>
@@ -75,7 +68,7 @@
           type="search"
           id="sirmaSearchInput"
           class="catalog-search"
-          placeholder="Paieška: skrajutės, tentai, 2027..."
+          placeholder="Paieška: skrajutės, 3D UV, tentai, 2027..."
           aria-label="Greita gaminio paieška"
         >
       </div>
@@ -131,7 +124,7 @@
         <div class="internal-bar" id="internalBar">
           <div class="block-head">
             <h2 class="block-title">Vidinė kainodara</h2>
-            <span class="block-hint">Išsaugoma atskirai kiekvienam langui</span>
+            <span class="block-hint" id="headerMeta">Išsaugoma atskirai kiekvienam langui</span>
           </div>
           <div class="internal-row">
             <div class="ctrl-group">
@@ -156,7 +149,7 @@
             <div class="ctrl-group">
               <label class="ctrl-label" for="discountInput" id="discountLabel">Nuolaida (%)</label>
               <div class="ctrl-inline">
-                <input type="number" id="discountInput" class="mini-input" min="0" max="90" step="1" value="0">
+                <input type="number" id="discountInput" class="mini-input" min="0" max="100" step="1" value="0">
                 <button type="button" class="mini-btn" data-discount="0">0 %</button>
                 <button type="button" class="mini-btn" data-discount="20">20 %</button>
                 <button type="button" class="mini-btn" data-discount="30">30 %</button>
@@ -224,9 +217,19 @@
     </div>
   </footer>
 
+  <!-- PASSWORD-PROTECTED CATALOG EDITOR MODAL -->
+  <div class="modal-backdrop is-hidden" id="editorModal" role="dialog" aria-modal="true" aria-labelledby="editorModalTitle">
+    <div class="modal-sheet" id="editorModalSheet">
+      <!-- Populated dynamically by js/catalog-editor.js -->
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script src="js/config.js"></script>
   <script src="js/mvp-engine.js"></script>
+  <script src="js/catalog-sync.js"></script>
+  <script src="js/catalog-editor.js"></script>
   <script src="js/mvp-app.js"></script>
 </body>
 </html>

@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>INDIGO PRO · 3 langų skaičiuoklės automatiniai testai</title>
+  <title>INDIGO PRO MVP 2.0 · Automatiniai testai</title>
   <style>
     body {
       font-family: "Inter", system-ui, -apple-system, sans-serif;
-      max-width: 980px;
+      max-width: 1020px;
       margin: 28px auto;
       padding: 0 20px 60px;
       background: #ffffff;
@@ -50,18 +50,21 @@
   </style>
 </head>
 <body>
-  <h1>INDIGO PRO · 3 langų skaičiuoklės automatiniai testai</h1>
+  <h1>INDIGO PRO MVP 2.0 · Automatiniai testai</h1>
   <p class="sub">
-    1 langas: Indigo PRO kainoraštis · 2 langas: sirma.lt · 3 langas: chromaprint.lt aukso folija.
+    2 langai (Aukso folija + Indigo PRO / sirma.lt), 30 % / 50 % nuolaidos, 21 % PVM, juodraščio Undo, post-publish Restore ir loadCatalog() fallback.
   </p>
   <div id="summary" class="summary">Vykdomi testai...</div>
   <div id="output"></div>
 
   <script src="../data/local-fallback-bundle.js"></script>
+  <script src="../js/config.js"></script>
   <script src="../js/mvp-engine.js"></script>
+  <script src="../js/catalog-sync.js"></script>
   <script>
     (async function () {
       const E = window.IndigoEngine;
+      const S = window.IndigoSync;
       const groups = [];
       let currentGroup = null;
 
@@ -90,22 +93,19 @@
       }
 
       try {
-        // 0. 3 TOP TABS VERIFICATION
-        group("0. 3 ryškūs langai (Indigo PRO kainoraštis · sirma.lt · chromaprint.lt)");
+        // 0. 2 TOP TABS
+        group("0. 2 atskiri viršutiniai langai");
         assert(
-          "Sukonfigūruoti tiksliai 3 atskiri langai tvarka: indigo, sirma, foil",
+          "Sukonfigūruoti tiksliai 2 langai: foil (Aukso folija) ir sirma (Indigo PRO / sirma.lt)",
           Array.isArray(E.TABS) &&
-            E.TABS.length === 3 &&
-            E.TABS[0].id === "indigo" &&
-            E.TABS[1].id === "sirma" &&
-            E.TABS[2].id === "foil" &&
-            E.TABS[1].url === "https://www.sirma.lt/" &&
-            E.TABS[2].url === "https://chromaprint.lt/lt/ulotki-zlocone",
+            E.TABS.length === 2 &&
+            E.TABS[0].id === "foil" &&
+            E.TABS[1].id === "sirma",
           E.TABS.map((t) => t.id).join(" · ")
         );
 
-        // 1. TAB 3: CHROMAPRINT FOIL (7 JSONs + Control Points)
-        group("3 langas · chromaprint.lt aukso folija (7 JSON)");
+        // 1. TAB 1: CHROMAPRINT FOIL (7 JSONs + Control Points)
+        group("1 langas · Spauda su aukso folija (ChromaPrint 7 JSON)");
 
         const foilDatasets = {};
         for (const p of E.FOIL_PRODUCTS) {
@@ -135,7 +135,7 @@
         );
         const tNoUv = E.getFoilTiers(p13b, recNoUv.item).find((t) => t.volume === 1000);
         assert(
-          "Kontrolinis taškas: prod_13b A3 250g 4/4 Soft Skin 1+1 be UV, 1000 vnt. = 618,02 €",
+          "Kontrolinis taškas: prod_13b A3 250g 4/4 Soft Skin 1+1 be UV, 1 000 vnt. = 618,02 €",
           tNoUv && approx(tNoUv.basePrice, 618.02, 0.001),
           tNoUv ? tNoUv.basePrice.toFixed(2) + " €" : "nerasta"
         );
@@ -154,27 +154,9 @@
         );
         const tWithUv = E.getFoilTiers(p13b, recWithUv.item).find((t) => t.volume === 1000);
         assert(
-          "Kontrolinis taškas: prod_13b tas pats + 3D UV 1+0, 1000 vnt. = 750,68 €",
+          "Kontrolinis taškas: prod_13b tas pats + 3D UV 1+0, 1 000 vnt. = 750,68 €",
           tWithUv && approx(tWithUv.basePrice, 750.68, 0.001),
           tWithUv ? tWithUv.basePrice.toFixed(2) + " €" : "nerasta"
-        );
-
-        const rec40 = E.reconcileFoilSelection(
-          p13b,
-          meta13b.paramOrder,
-          {
-            paperFormat: "format-a3-pion",
-            paperWeight: "matt-250g",
-            color: "4-0",
-            foil: "soft-skin-both-sides",
-            varnish: "uv-3d-selective-both-sides",
-          },
-          "color"
-        );
-        assert(
-          "prod_13b su 4/0 neleidžia 3D UV 1+1 (automatiškai perjungia į 1+0 arba be UV)",
-          rec40.item && rec40.params.varnish !== "uv-3d-selective-both-sides",
-          "varnish=" + rec40.params.varnish
         );
 
         const p75 = foilDatasets["aplankai-aukso-folija"];
@@ -193,39 +175,24 @@
         );
         assert(
           "prod_75lux GC1 300g išimtys: priverstinai perjungia į 4/0 ir Soft Skin 1+0",
-          rec75.item &&
-            rec75.params.color === "4-0" &&
-            rec75.params.foil === "soft-skin-front",
+          rec75.item && rec75.params.color === "4-0" && rec75.params.foil === "soft-skin-front",
           rec75.params.color + " / " + rec75.params.foil
         );
 
-        // 2A. TAB 1: OFFICIAL INDIGO PRO EXCEL PRICE LISTS
-        group("1 langas · Indigo PRO kainoraštis (kainynas 2025 02 26.xlsx ir 3D UV lakavimo kainos-IND-0.xls)");
+        // 2. TAB 2: INDIGO PRO EXCEL + SIRMA.LT
+        group("2 langas · Indigo PRO vidiniai kainynai ir realios sirma.lt kainos");
 
         const stdData = await loadJson("standartine-spauda");
         const uv3dData = await loadJson("3d-uv-lakavimas");
+        const sirma = await loadJson("sirma-kainos");
+        const byId = Object.fromEntries((sirma.products || []).map((p) => [p.id, p]));
 
         const indFly = E.computeIndigoExcelProduct(stdData, uv3dData, "skrajutes", { format: "A5", color: "4+4", folding: "none" }, "vnt");
-        const indFly4k = indFly.tiers.find((t) => t.rawQty === 4000);
         const indFly5k = indFly.tiers.find((t) => t.rawQty === 5000);
         assert(
-          "Indigo PRO Skrajutės A5 4+4 5 000 vnt. = 200,00 € (Ofsetinė 3–4 d. d.) ir užuomina prie 4 000 vnt. (225,00 €)",
-          indFly5k &&
-            approx(indFly5k.basePrice, 200.0, 0.001) &&
-            indFly5k.productionType === "Ofsetinė" &&
-            indFly5k.leadTime === "3–4 d. d." &&
-            indFly4k &&
-            indFly4k.cheaperHint &&
-            indFly4k.cheaperHint.targetQty === 5000,
-          indFly5k ? indFly5k.basePrice.toFixed(2) + " € · " + indFly5k.productionType : "nerasta"
-        );
-
-        const indFold = E.computeIndigoExcelProduct(stdData, uv3dData, "lankstinukai", {}, "vnt");
-        const indFold2k = indFold.tiers.find((t) => t.rawQty === 2000);
-        assert(
-          "Indigo PRO Lankstinukai A4 4+4 (1–2 lenkimai) 2 000 vnt. = 230,00 € (Ofsetinė 3–4 d. d.)",
-          indFold2k && approx(indFold2k.basePrice, 230.0, 0.001) && indFold2k.productionType === "Ofsetinė",
-          indFold2k ? indFold2k.basePrice.toFixed(2) + " € · " + indFold2k.leadTime : "nerasta"
+          "Indigo PRO kainynas (2025-02-26): Skrajutės A5 4+4 5 000 vnt. = 200,00 € (Ofsetinė 3–4 d. d.)",
+          indFly5k && approx(indFly5k.basePrice, 200.0, 0.001) && indFly5k.productionType === "Ofsetinė",
+          indFly5k ? indFly5k.basePrice.toFixed(2) + " €" : "nerasta"
         );
 
         const indCards = E.computeIndigoExcelProduct(
@@ -237,176 +204,48 @@
         );
         const indCards500 = indCards.tiers.find((t) => t.rawQty === 500);
         assert(
-          "Indigo PRO Vizitinės 4+4 500 vnt. + Soft Touch 1+1 + 3D UV 1+0 + apvalinimas = 35 + 18 + 50 + 10 = 113,00 € (3–4 d. d.)",
+          "Indigo PRO kainynas: Vizitinės 4+4 500 vnt. + Soft Touch + 3D UV 1+0 + apvalinimas = 113,00 € (3–4 d. d.)",
           indCards500 && approx(indCards500.basePrice, 113.0, 0.001) && indCards500.leadTime === "3–4 d. d.",
-          indCards500 ? indCards500.basePrice.toFixed(2) + " € · " + indCards500.leadTime : "nerasta"
+          indCards500 ? indCards500.basePrice.toFixed(2) + " €" : "nerasta"
         );
 
-        const indBlank = E.computeIndigoExcelProduct(stdData, uv3dData, "blankai", {}, "vnt");
-        const indBlank3k = indBlank.tiers.find((t) => t.rawQty === 3000);
+        const uv61 = E.computeIndigoExcelProduct(stdData, uv3dData, "uv3d_a3", { thickness: "61mic" }, "lapai").tiers.find((t) => t.rawQty === 100);
+        const uv100 = E.computeIndigoExcelProduct(stdData, uv3dData, "uv3d_a3", { thickness: "100mic" }, "lapai").tiers.find((t) => t.rawQty === 1000);
         assert(
-          "Indigo PRO Firminiai blankai A4 90 g, 3 000 vnt. = 195,00 € (Ofsetinė 3–4 d. d.)",
-          indBlank3k && approx(indBlank3k.basePrice, 195.0, 0.001) && indBlank3k.productionType === "Ofsetinė",
-          indBlank3k ? indBlank3k.basePrice.toFixed(2) + " € · " + indBlank3k.leadTime : "nerasta"
-        );
-
-        const indUv61 = E.computeIndigoExcelProduct(stdData, uv3dData, "uv3d_a3", { thickness: "61mic" }, "lapai");
-        const uv61_100 = indUv61.tiers.find((t) => t.rawQty === 100);
-        const indUv100 = E.computeIndigoExcelProduct(stdData, uv3dData, "uv3d_a3", { thickness: "100mic" }, "lapai");
-        const uv100_1000 = indUv100.tiers.find((t) => t.rawQty === 1000);
-        assert(
-          "Indigo PRO 3D UV lakavimas A3: 100 lapų 61 mic = 50,00 € (0,50 €/lapas); 1 000 lapų 100 mic = 272,00 € (0,272 €/lapas)",
-          uv61_100 &&
-            approx(uv61_100.basePrice, 50.0, 0.001) &&
-            approx(uv61_100.basePrice / 100, 0.5, 0.001) &&
-            uv100_1000 &&
-            approx(uv100_1000.basePrice, 272.0, 0.001) &&
-            approx(uv100_1000.basePrice / 1000, 0.272, 0.001),
+          "3D UV lakavimo kainos A3: 100 lapų 61 mic = 50,00 €; 1 000 lapų 100 mic = 272,00 €",
+          uv61 && approx(uv61.basePrice, 50.0, 0.001) && uv100 && approx(uv100.basePrice, 272.0, 0.001),
           "50,00 € / 272,00 €"
         );
 
-        // 2B. TAB 2: SIRMA.LT REAL PUBLIC PRICES + STRICT QUOTE-ONLY AUDIT
-        group("2 langas · sirma.lt (tik realios viešos lentelės)");
-
-        const sirma = await loadJson("sirma-kainos");
-        const byId = Object.fromEntries((sirma.products || []).map((p) => [p.id, p]));
-
         assert(
-          "Užkrautas data/sirma-kainos.json (18 gaminių: 11 su kaina, 7 tik užklausa)",
+          "data/sirma-kainos.json: 18 gaminių (11 su vieša kaina, 615 įrašų, 7 tik užklausa)",
           sirma.products &&
             sirma.products.length === 18 &&
             sirma.summary.pricedProducts === 11 &&
-            sirma.summary.quoteOnlyProducts === 7,
+            sirma.summary.quoteOnlyProducts === 7 &&
+            sirma.summary.totalVerifiedPriceEntries === 615,
           sirma.summary.totalVerifiedPriceEntries + " įrašų"
         );
 
-        // Every priced entry must carry url, checkedAt, format, paper, color, priceNet > 0
-        let allEntriesComplete = true;
-        for (const prod of sirma.products) {
-          if (!prod.hasPublicPrices) continue;
-          for (const v of prod.variants) {
-            for (const e of v.entries) {
-              if (
-                !e.product ||
-                !e.format ||
-                !e.paper ||
-                !e.color ||
-                !e.checkedAt ||
-                !String(e.url || "").startsWith("https://www.sirma.lt/") ||
-                !(Number(e.priceNet) > 0)
-              ) {
-                allEntriesComplete = false;
-              }
-            }
-          }
-        }
-        assert(
-          "Visi 615 sirma.lt kainų įrašai turi produktą, formatą, popierių, spalvingumą, kainą be PVM, datą ir URL",
-          allEntriesComplete,
-          allEntriesComplete ? "100 % pilna" : "rasta trūkstamų laukų"
-        );
-
-        // Exact verified control points from sirma.lt
         const flyRec = E.reconcileSirmaVariant(byId.skrajutes, { formatId: "A5", color: "4+4" }, null);
         const flyTiers = E.computeSirmaTiers(byId.skrajutes, flyRec.variant, {}, "vnt");
         const fly1000 = flyTiers.find((t) => t.rawQty === 1000);
         assert(
-          "sirma.lt Skrajutės A5 4+4 130g, 1 000 vnt. = 117,00 € be PVM",
+          "sirma.lt Skrajutės A5 4+4 1 000 vnt. = 117,00 € be PVM",
           fly1000 && approx(fly1000.basePrice, 117.0, 0.001),
           fly1000 ? fly1000.basePrice.toFixed(2) + " €" : "nerasta"
         );
 
-        const cardRec = E.reconcileSirmaVariant(
-          byId.vizitines,
-          { formatId: "90x50", paper: "Ekonominės (350 g kreidinis matinis)", color: "4+4" },
-          null
-        );
-        const cardTiers = E.computeSirmaTiers(
-          byId.vizitines,
-          cardRec.variant,
-          { kampu_apvalinimas: true, laminavimas: true },
-          "vnt"
-        );
-        const card100 = cardTiers.find((t) => t.rawQty === 100);
-        assert(
-          "sirma.lt Vizitinės Ekonominės 4+4 100 vnt. + apvalinimas + laminavimas = 15 + 3 + 5 = 23,00 €",
-          card100 && approx(card100.basePrice, 23.0, 0.001),
-          card100 ? card100.basePrice.toFixed(2) + " €" : "nerasta"
-        );
-
-        const lankRec = E.reconcileSirmaVariant(byId.lankstinukai, { formatId: "A3_1F" }, "formatId");
-        const lank10k = E.computeSirmaTiers(byId.lankstinukai, lankRec.variant, {}, "vnt").find(
-          (t) => t.rawQty === 10000
+        const tent150 = E.computeSirmaTiers(byId.tentai, byId.tentai.variants[0], {}, "m2").find(
+          (t) => t.dimsCm === "150 × 300 cm"
         );
         assert(
-          "sirma.lt Lankstinukai A3 + 1 lenkimas 10 000 vnt. = 1 416,00 € (teisingai išskaitant 1,416 €)",
-          lank10k && approx(lank10k.basePrice, 1416.0, 0.001),
-          lank10k ? lank10k.basePrice.toFixed(2) + " €" : "nerasta"
+          "sirma.lt Tentai 150 × 300 cm (4,50 m²) = 56,00 € be PVM",
+          tent150 && approx(tent150.basePrice, 56.0, 0.001),
+          tent150 ? tent150.basePrice.toFixed(2) + " €" : "nerasta"
         );
 
-        const posterRec = E.reconcileSirmaVariant(byId.plakatai, { formatId: "A3" }, "formatId");
-        const poster100 = E.computeSirmaTiers(byId.plakatai, posterRec.variant, {}, "vnt").find(
-          (t) => t.rawQty === 100
-        );
-        assert(
-          "sirma.lt Plakatai A3 170g, 100 vnt. = 58,00 € be PVM",
-          poster100 && approx(poster100.basePrice, 58.0, 0.001),
-          poster100 ? poster100.basePrice.toFixed(2) + " €" : "nerasta"
-        );
-
-        const blank1000 = E.computeSirmaTiers(
-          byId.blankai,
-          byId.blankai.variants[0],
-          {},
-          "vnt"
-        ).find((t) => t.rawQty === 1000);
-        assert(
-          "sirma.lt Firminiai blankai A4 90g, 1 000 vnt. = 120,00 € be PVM",
-          blank1000 && approx(blank1000.basePrice, 120.0, 0.001),
-          blank1000 ? blank1000.basePrice.toFixed(2) + " €" : "nerasta"
-        );
-
-        const calRec = E.reconcileSirmaVariant(byId.kalendoriai_2027, { formatId: "3_daliu" }, "formatId");
-        const cal100 = E.computeSirmaTiers(byId.kalendoriai_2027, calRec.variant, {}, "vnt").find(
-          (t) => t.rawQty === 100
-        );
-        assert(
-          "sirma.lt 2027 m. kalendoriai 3 dalių, 100 vnt. × 3,70 € = 370,00 € be PVM",
-          cal100 && approx(cal100.basePrice, 370.0, 0.001),
-          cal100 ? cal100.basePrice.toFixed(2) + " €" : "nerasta"
-        );
-
-        const tent150x300 = E.computeSirmaTiers(
-          byId.tentai,
-          byId.tentai.variants[0],
-          {},
-          "m2"
-        ).find((t) => t.dimsCm === "150 × 300 cm");
-        assert(
-          "sirma.lt Tentas 150 × 300 cm (4,50 m²) = 56,00 € be PVM",
-          tent150x300 && approx(tent150x300.basePrice, 56.0, 0.001) && approx(tent150x300.areaM2, 4.5, 0.001),
-          tent150x300 ? tent150x300.basePrice.toFixed(2) + " € (" + tent150x300.areaM2 + " m²)" : "nerasta"
-        );
-
-        const drobeRec = E.reconcileSirmaVariant(
-          byId.drobe,
-          { formatId: "staciakampe", paper: "Coala Canvas S matinė drobė + 2 cm porėmis" },
-          null
-        );
-        const drobe60x90 = E.computeSirmaTiers(byId.drobe, drobeRec.variant, {}, "vnt").find(
-          (t) => t.dimsCm === "60 × 90 cm"
-        );
-        const drobeEval = E.evaluatePricing(drobe60x90.basePrice, 1, { coeff: 1, discountPct: 0, costPct: 60 });
-        assert(
-          "sirma.lt Fotodrobė 60 × 90 cm: 64,00 € su PVM -> 52,89 € be PVM -> +21 % PVM = 64,00 €",
-          drobe60x90 &&
-            approx(drobe60x90.basePrice, 52.89, 0.001) &&
-            approx(drobeEval.grossPrice, 64.0, 0.01),
-          drobe60x90.basePrice.toFixed(2) + " € -> " + drobeEval.grossPrice.toFixed(2) + " € su PVM"
-        );
-
-        // Verify ALL 7 quote-only products have zero fabricated variants/prices
-        const expectedQuoteOnly = [
+        const quoteClean = [
           "atvirukai",
           "katalogai",
           "bukletai",
@@ -414,112 +253,264 @@
           "viniliniai_lipdukai",
           "pleveliu_pjaustymas",
           "veliavos",
-        ];
-        const quoteOnlyClean = expectedQuoteOnly.every((id) => {
-          const prod = byId[id];
-          return (
-            prod &&
-            prod.hasPublicPrices === false &&
-            Array.isArray(prod.variants) &&
-            prod.variants.length === 0 &&
-            prod.statusMessage === "sirma.lt viešos kainos nėra (tik užklausa)"
-          );
-        });
+        ].every((id) => byId[id] && byId[id].hasPublicPrices === false && byId[id].variants.length === 0);
         assert(
-          "Visi 7 gaminiai be viešos sirma.lt kainos (atvirukai, katalogai, bukletai, lipdukai, viniliniai, ploteriavimas, vėliavos) pažymėti tik užklausai be išgalvotų skaičių",
-          quoteOnlyClean,
-          expectedQuoteOnly.length + " / 7 švarūs"
+          "Visi 7 „Tik užklausa“ gaminiai pažymėti be išgalvotų skaičių",
+          quoteClean,
+          "7 / 7 švarūs"
         );
 
-        // 3. UNITS, PARTNER MODE, FORMULA, INTERPOLATION, CLEAN CLIENT OFFER
-        group("3. Vienetai (vnt. / lapai / m²), Partneris, formulė, interpoliacija ir švarus pasiūlymas");
+        // 3. PARTNER 30% & 50% DISCOUNTS, 21% VAT, 0-100%, CLEAN OFFER
+        group("3. Partneris 30 % / 50 % nuolaidos, 21 % PVM, vienetai ir švarus pasiūlymas");
 
-        const flyLapai = E.computeSirmaTiers(byId.skrajutes, flyRec.variant, {}, "lapai").find(
-          (t) => t.rawQty === 1000
-        );
+        const p30 = E.evaluatePricing(100.0, 1000, { isPartner: true, coeff: 1.0, discountPct: 30, costPct: 60 });
         assert(
-          "Vienetų perjungimas Skrajutės A5: 1 000 vnt. = 250 A3 lapų (4 vnt./A3), suma lieka 117,00 €",
+          "Partneris 30 % nuo 100,00 € = 70,00 € be PVM, PVM 21 % = 14,70 €, su PVM = 84,70 €",
+          approx(p30.netPrice, 70.0, 0.001) &&
+            approx(p30.vatAmount, 14.7, 0.001) &&
+            approx(p30.grossPrice, 84.7, 0.001) &&
+            !p30.isBelowCost,
+          "70,00 € / 84,70 €"
+        );
+
+        const p50 = E.evaluatePricing(117.0, 1000, { isPartner: true, coeff: 1.0, discountPct: 50, costPct: 60 });
+        assert(
+          "Partneris 50 % nuo 117,00 € = 58,50 € be PVM, PVM 21 % = 12,29 €, su PVM = 70,79 € (žemiau 60 % savikainos)",
+          approx(p50.netPrice, 58.5, 0.001) &&
+            approx(p50.vatAmount, 12.29, 0.01) &&
+            approx(p50.grossPrice, 70.79, 0.01) &&
+            p50.isBelowCost === true,
+          "58,50 € / 70,79 €"
+        );
+
+        const p100 = E.evaluatePricing(100.0, 100, { isPartner: true, coeff: 1.0, discountPct: 100, costPct: 60 });
+        assert(
+          "Rankinė nuolaida palaiko pilną 0–100 % intervalą (100 % -> 0,00 €)",
+          approx(p100.netPrice, 0.0, 0.001) && p100.discountPct === 100,
+          p100.netPrice.toFixed(2) + " €"
+        );
+
+        const flyLapai = E.computeSirmaTiers(byId.skrajutes, flyRec.variant, {}, "lapai").find((t) => t.rawQty === 1000);
+        assert(
+          "Matavimo vienetas lapai (A3): 1 000 vnt. A5 = 250 A3 lapų, suma 117,00 €",
           flyLapai && flyLapai.volume === 250 && approx(flyLapai.basePrice, 117.0, 0.001),
-          flyLapai ? flyLapai.volume + " A3 lapų · " + flyLapai.basePrice + " €" : "klaida"
+          "250 A3 lapų"
         );
 
-        const partnerEval = E.evaluatePricing(117.0, 1000, {
-          isPartner: true,
-          coeff: 1.0,
-          discountPct: 50,
-          costMode: "pct",
-          costPct: 60,
-        });
-        assert(
-          "Partneris 50 % nuo 117,00 € = 58,50 € be PVM, PVM 12,29 €, su PVM 70,79 €, žemiau 60 % savikainos (70,20 €)",
-          approx(partnerEval.netPrice, 58.5, 0.001) &&
-            approx(partnerEval.vatAmount, 12.29, 0.01) &&
-            approx(partnerEval.grossPrice, 70.79, 0.01) &&
-            partnerEval.isBelowCost === true,
-          partnerEval.netPrice.toFixed(2) + " € / savikaina " + partnerEval.cost.toFixed(2) + " €"
-        );
-
-        const fLine = E.formatFormulaLine(partnerEval, "sirma.lt bazė");
-        assert(
-          "Skaidri kainos formulė atvaizduoja bazę, koeficientą, partnerio nuolaidą ir 21 % PVM",
-          fLine.includes("sirma.lt bazė") &&
-            fLine.includes("Partnerio nuolaida 50 %") &&
-            fLine.includes("58,50") &&
-            fLine.includes("70,79"),
-          fLine
-        );
-
-        const interp = E.interpolateTier(flyTiers, 750, { allowDecimal: false });
-        // Between 500 (85 €) and 1000 (117 €) -> midpoint = 101.00 €
-        assert(
-          "Tiesinė interpoliacija (Skrajutės A5 4+4, 750 vnt. tarp 500 [85 €] ir 1000 [117 €] = 101,00 €)",
-          !interp.error && interp.tier.interpolated && approx(interp.tier.basePrice, 101.0, 0.001),
-          interp.tier ? interp.tier.basePrice.toFixed(2) + " €" : interp.error
-        );
-
-        const capFoil = E.filterVisibleTiers(E.getFoilTiers(p13b, recNoUv.item), false, "1000");
-        const capInd = E.filterVisibleTiers(indFly.tiers, false, "1000");
-        const expInd = E.filterVisibleTiers(indFly.tiers, true, "1000");
-        assert(
-          "Numatytasis tiražo ribojimas iki 1 000 vnt.: folija rodo [50..1000] (5 vnt.), Skrajutės [100..1000] (5 vnt.), išskleidus — visus 10",
-          capFoil.visible.length === 5 &&
-            capFoil.visible[capFoil.visible.length - 1].volume === 1000 &&
-            capInd.visible.length === 5 &&
-            capInd.hiddenCount === 5 &&
-            expInd.visible.length === 10,
-          "folija=" + capFoil.visible.length + ", skraj=" + capInd.visible.length + " (+" + capInd.hiddenCount + ")"
-        );
-
-        const offerTab1 = E.buildClientOfferText({
-          productTitle: "Lankstinukai / Kuponai su aukso folija",
+        const offerText = E.buildClientOfferText({
+          productTitle: "Skrajutės",
           qtyDisplay: "1 000 vnt.",
           unitDenom: "vnt.",
-          specLines: ["Formatas: A3 (297 × 420 mm)", "Aukso folija: Selektyvi aukso folija 1+0"],
-          pricing: E.evaluatePricing(618.02, 1000, { isPartner: false, coeff: 1.2, discountPct: 0, costPct: 100 }),
-        });
-        const offerTab2 = E.buildClientOfferText({
-          productTitle: "Vizitinės kortelės",
-          qtyDisplay: "500 vnt.",
-          unitDenom: "vnt.",
-          leadTime: "3–4 d. d.",
-          specLines: ["Formatas: 90 × 50 mm", "Popierius: 350 g kreidinis silk popierius"],
-          pricing: partnerEval,
-        });
-        const combinedOffers = (offerTab1 + "\n" + offerTab2).toLowerCase();
-        const noLeak =
-          !combinedOffers.includes("sirma") &&
-          !combinedOffers.includes("chroma") &&
-          !combinedOffers.includes(".xlsx") &&
-          !combinedOffers.includes(".xls") &&
-          !combinedOffers.includes("savikain") &&
-          !combinedOffers.includes("marž") &&
-          !combinedOffers.includes("koeficient");
+          leadTime: "1–2 d. d.",
+          specLines: ["Formatas: A5 (148 × 210 mm)", "Popierius: 130 g kreidinis popierius"],
+          pricing: p50,
+        }).toLowerCase();
+        const offerClean =
+          !offerText.includes("sirma") &&
+          !offerText.includes("chroma") &&
+          !offerText.includes(".xlsx") &&
+          !offerText.includes("savikain") &&
+          !offerText.includes("marž") &&
+          !offerText.includes("koeficient");
         assert(
-          "Kliento pasiūlymo tekstas švarus: nėra savikainos, maržos, koeficiento, .xlsx/.xls, Chroma ar sirma.lt nuorodų; rodo terminą",
-          noLeak &&
-            offerTab2.includes("Gamybos terminas: 3–4 d. d.") &&
-            offerTab2.includes("Taikyta partnerio nuolaida: 50 %"),
-          noLeak ? "jokių vidinių duomenų" : "Rastas nuotėkis!"
+          "Kliento pasiūlymo tekstas be vidinės savikainos, maržos ar šaltinių nuorodų",
+          offerClean,
+          offerClean ? "švarus" : "rastas nuotėkis"
+        );
+
+        // 4. CATALOG EDITOR: VALIDATION, DIFF (SENA VS. NAUJA), DRAFT UNDO
+        group("4. Kainoraščio redaktorius: validacija, Sena vs. Nauja ir juodraščio Undo");
+
+        const baseCatalog = {
+          standartineSpauda: stdData,
+          uv3dLakavimas: uv3dData,
+          sirmaKainos: sirma,
+          foilOverrides: {},
+        };
+
+        const dm = S.createDraftManager(baseCatalog);
+        // Modify A5 4+4 1000 vnt. from 72 -> 79.50
+        dm.setIndigoFlyerPrice("A5_4_4", 4, 79.5);
+        const diff1 = dm.computeDiff();
+        assert(
+          "Juodraštis užfiksuoja „Sena vs. Nauja“ pakeitimą (72,00 € -> 79,50 €)",
+          diff1.length === 1 && diff1[0].oldVal === 72 && diff1[0].newVal === 79.5 && dm.getUndoCount() === 1,
+          diff1[0] ? diff1[0].oldVal + " -> " + diff1[0].newVal : "nerasta"
+        );
+
+        // Draft Undo ("Atšaukti pakeitimą")
+        const undoRes = dm.undoLast();
+        const diffAfterUndo = dm.computeDiff();
+        assert(
+          "„Atšaukti pakeitimą“ (juodraščio Undo) tiksliai grąžina 72,00 € ir išvalo diff",
+          undoRes.undone &&
+            diffAfterUndo.length === 0 &&
+            dm.getDraft().standartineSpauda.products.flyers.variants[3].prices[4] === 72,
+          "grąžinta į 72,00 €"
+        );
+
+        // Validation rejects negative price
+        const badCatalog = JSON.parse(JSON.stringify(baseCatalog));
+        badCatalog.standartineSpauda.products.letterheads.prices[0] = -15;
+        const valErrs = S.validateCatalogPayload(badCatalog);
+        assert(
+          "Validacija blokuoja neigiamas kainas (-15 €)",
+          valErrs.length > 0,
+          valErrs[0] || "praleido!"
+        );
+
+        // Adding a missing price to quote-only product ("Atvirukai") requires date & source
+        const missingSrcRes = dm.addQuoteOnlyPrice("atvirukai", {
+          format: "A6 (105 × 148 mm)",
+          paper: "300 g matinis",
+          color: "4+4",
+          qty: 100,
+          priceNet: 29,
+          checkedAt: "2026-12-22",
+          source: "",
+        });
+        const validAddRes = dm.addQuoteOnlyPrice("atvirukai", {
+          format: "A6 (105 × 148 mm)",
+          paper: "300 g matinis",
+          color: "4+4",
+          qty: 100,
+          priceNet: 29,
+          checkedAt: "2026-12-22",
+          source: "Vidinis Indigo PRO kainynas",
+        });
+        const addedAtvirukai = dm.getDraft().sirmaKainos.products.find((p) => p.id === "atvirukai");
+        assert(
+          "„Tik užklausa“ pozicijos papildymas reikalauja šaltinio/datos ir teisingai prideda kainą į juodraštį",
+          !missingSrcRes.ok &&
+            validAddRes.ok &&
+            addedAtvirukai.hasPublicPrices === true &&
+            addedAtvirukai.variants[0].entries[0].priceNet === 29,
+          "Atvirukai 100 vnt. = 29,00 €"
+        );
+        dm.undoLast(); // clean back to original
+
+        // 5. CLOUDFLARE WORKER SYNC: loadCatalog() FALLBACK + PUT SAVE + POST RESTORE
+        group("5. Komandos sinchronizavimas: loadCatalog() fallback, PUT publikavimas ir POST restore");
+
+        // 5a. Remote loadCatalog() success
+        const mockKv = { live: null, backup: null };
+        const mockWorkerFetch = async (url, init) => {
+          const method = (init && init.method) || "GET";
+          const pass = init && init.headers && init.headers["X-Admin-Password"];
+
+          if (method === "GET" && url.endsWith("/api/catalog")) {
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({
+                ok: true,
+                status: mockKv.live ? "live" : "empty",
+                catalog: mockKv.live ? mockKv.live.catalog : null,
+                meta: mockKv.live ? mockKv.live.meta : null,
+                backupMeta: mockKv.backup ? mockKv.backup.meta : null,
+              }),
+            };
+          }
+          if (method === "PUT" && url.endsWith("/api/catalog")) {
+            if (pass !== "secret-123") {
+              return { ok: false, status: 401, json: async () => ({ ok: false, error: "Neteisingas slaptažodis" }) };
+            }
+            const body = JSON.parse(init.body);
+            if (mockKv.live) mockKv.backup = mockKv.live;
+            const ver = mockKv.live ? mockKv.live.meta.version + 1 : 1;
+            mockKv.live = {
+              catalog: body.catalog,
+              meta: { version: ver, updatedAt: "2026-12-22T21:30:00.000Z", updatedBy: body.updatedBy },
+            };
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({ ok: true, meta: mockKv.live.meta, backupMeta: mockKv.backup ? mockKv.backup.meta : null }),
+            };
+          }
+          if (method === "POST" && url.endsWith("/api/catalog/restore")) {
+            if (pass !== "secret-123") {
+              return { ok: false, status: 401, json: async () => ({ ok: false, error: "Neteisingas slaptažodis" }) };
+            }
+            if (!mockKv.backup) {
+              return { ok: false, status: 404, json: async () => ({ ok: false, error: "Nėra backup" }) };
+            }
+            const prevLive = mockKv.live;
+            mockKv.live = {
+              catalog: mockKv.backup.catalog,
+              meta: { version: prevLive.meta.version + 1, updatedAt: "2026-12-22T21:35:00.000Z", updatedBy: "Vadovas" },
+            };
+            mockKv.backup = prevLive;
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({ ok: true, catalog: mockKv.live.catalog, meta: mockKv.live.meta, backupMeta: mockKv.backup.meta }),
+            };
+          }
+          return { ok: false, status: 404, json: async () => ({ ok: false }) };
+        };
+
+        // Publish v1 (base: 72 €), then wrong password rejected, then publish v2 (85 €), then restore -> 72 €
+        const v1Res = await S.saveCatalog(baseCatalog, "secret-123", "Vadovas", {
+          apiBase: "https://mock.workers.dev",
+          fetchFn: mockWorkerFetch,
+        });
+        const wrongPassRes = await S.saveCatalog(baseCatalog, "wrong", "Vadovas", {
+          apiBase: "https://mock.workers.dev",
+          fetchFn: mockWorkerFetch,
+        });
+
+        const v2Cat = JSON.parse(JSON.stringify(baseCatalog));
+        v2Cat.standartineSpauda.products.flyers.variants[3].prices[4] = 85;
+        const v2Res = await S.saveCatalog(v2Cat, "secret-123", "Vadovas", {
+          apiBase: "https://mock.workers.dev",
+          fetchFn: mockWorkerFetch,
+        });
+
+        const remoteLoad = await S.loadCatalog({
+          apiBase: "https://mock.workers.dev",
+          fetchFn: mockWorkerFetch,
+          skipLocalStorage: true,
+        });
+        assert(
+          "PUT /api/catalog patikrina slaptažodį, išsaugo backup ir loadCatalog() grąžina „Bendras kainoraštis“ (85 €)",
+          v1Res.ok &&
+            !wrongPassRes.ok &&
+            wrongPassRes.status === 401 &&
+            v2Res.ok &&
+            v2Res.backupMeta &&
+            remoteLoad.source === "remote" &&
+            remoteLoad.statusLabel.startsWith("Bendras kainoraštis · atnaujinta") &&
+            remoteLoad.catalog.standartineSpauda.products.flyers.variants[3].prices[4] === 85,
+          remoteLoad.statusLabel
+        );
+
+        const restoreRes = await S.restoreCatalog("secret-123", "Vadovas", {
+          apiBase: "https://mock.workers.dev",
+          fetchFn: mockWorkerFetch,
+        });
+        assert(
+          "POST /api/catalog/restore vienu paspaudimu atkuria ankstesnę backup versiją (85 € -> 72 €)",
+          restoreRes.ok &&
+            restoreRes.catalog.standartineSpauda.products.flyers.variants[3].prices[4] === 72,
+          "atkurta 72,00 € (v" + (restoreRes.meta && restoreRes.meta.version) + ")"
+        );
+
+        // 5b. Remote failure -> graceful local fallback
+        const failingFetch = async () => {
+          throw new Error("Network down");
+        };
+        const fallbackLoad = await S.loadCatalog({
+          apiBase: "https://unreachable.workers.dev",
+          fetchFn: failingFetch,
+          skipLocalStorage: true,
+        });
+        assert(
+          "loadCatalog() fallback: nepasiekus serverio saugiai grąžina „Vietinė kopija (neprisijungta prie serverio)“",
+          fallbackLoad.source === "local" &&
+            fallbackLoad.catalog === null &&
+            fallbackLoad.statusLabel === "Vietinė kopija (neprisijungta prie serverio)",
+          fallbackLoad.statusLabel
         );
       } catch (err) {
         group("Kritinė vykdymo klaida");

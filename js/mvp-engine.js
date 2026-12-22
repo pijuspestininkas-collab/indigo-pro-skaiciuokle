@@ -6,22 +6,16 @@
 
   const TABS = [
     {
-      id: "indigo",
-      label: "Indigo PRO kainoraštis",
-      shortLabel: "Indigo PRO kainoraštis",
-      url: null,
+      id: "foil",
+      label: "Spauda su aukso folija (ChromaPrint)",
+      shortLabel: "Aukso folija (ChromaPrint)",
+      url: "https://chromaprint.lt/lt/ulotki-zlocone",
     },
     {
       id: "sirma",
-      label: "sirma.lt",
-      shortLabel: "sirma.lt",
+      label: "Indigo PRO spauda (sirma.lt kainos)",
+      shortLabel: "Indigo PRO spauda",
       url: "https://www.sirma.lt/",
-    },
-    {
-      id: "foil",
-      label: "chromaprint.lt · Aukso folija",
-      shortLabel: "chromaprint.lt",
-      url: "https://chromaprint.lt/lt/ulotki-zlocone",
     },
   ];
 
@@ -389,26 +383,51 @@
 
   // ==================== TAB 1: CHROMAPRINT FOIL ====================
 
-  function getFoilTiers(dataset, item) {
+  function makeFoilVariantKey(item) {
+    if (!item || !item.params) return "";
+    return Object.keys(item.params)
+      .sort()
+      .map((k) => k + "=" + normalizeVal(item.params[k]))
+      .join("|");
+  }
+
+  function getFoilTiers(dataset, item, foilOverrides) {
     if (!dataset || !item) return [];
-    const sourceLabel = "ChromaPrint bazė";
+    const sourceLabel = "ChromaPrint JSON · be PVM";
+    const slug = dataset.slug || dataset.product_id;
+    const vKey = makeFoilVariantKey(item);
+    const overMap =
+      foilOverrides && foilOverrides[slug] && foilOverrides[slug][vKey]
+        ? foilOverrides[slug][vKey]
+        : null;
+
     if (Array.isArray(dataset.volumes) && Array.isArray(item.prices)) {
-      return dataset.volumes.map((volume, idx) => ({
-        key: String(volume),
-        volume: Number(volume),
-        basePrice: Number(item.prices[idx]),
-        sourceLabel,
-        interpolated: false,
-      }));
+      return dataset.volumes.map((volume, idx) => {
+        const vol = Number(volume);
+        const orig = Number(item.prices[idx]);
+        const overridden = overMap && overMap[String(vol)] != null ? Number(overMap[String(vol)]) : orig;
+        return {
+          key: String(vol),
+          volume: vol,
+          basePrice: overridden,
+          sourceLabel,
+          interpolated: false,
+        };
+      });
     }
     if (Array.isArray(item.tiers)) {
-      return item.tiers.map(([volume, basePrice]) => ({
-        key: String(volume),
-        volume: Number(volume),
-        basePrice: Number(basePrice),
-        sourceLabel,
-        interpolated: false,
-      }));
+      return item.tiers.map(([volume, basePrice]) => {
+        const vol = Number(volume);
+        const orig = Number(basePrice);
+        const overridden = overMap && overMap[String(vol)] != null ? Number(overMap[String(vol)]) : orig;
+        return {
+          key: String(vol),
+          volume: vol,
+          basePrice: overridden,
+          sourceLabel,
+          interpolated: false,
+        };
+      });
     }
     return [];
   }
@@ -1004,7 +1023,7 @@
   function evaluatePricing(basePrice, volume, settings) {
     const coeff = Math.max(0.1, Number(settings.coeff) || 1);
     const isPartner = Boolean(settings.isPartner);
-    const discountPct = Math.max(0, Math.min(90, Number(settings.discountPct) || 0));
+    const discountPct = Math.max(0, Math.min(100, Number(settings.discountPct) || 0));
     const costMode = settings.costMode === "manual" ? "manual" : "pct";
     const costPct = Math.max(0, Math.min(200, Number(settings.costPct) ?? 100));
     const costManual = Math.max(0, Number(settings.costManual) || 0);
@@ -1157,6 +1176,7 @@
     normalizeVal,
     getItemVal,
     getValueLabel,
+    makeFoilVariantKey,
     getFoilTiers,
     reconcileFoilSelection,
     getFoilOptionGroups,

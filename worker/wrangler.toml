@@ -1,0 +1,15 @@
+name = "indigo-pro-catalog-api"
+main = "index.js"
+compatibility_date = "2025-02-01"
+
+# 1. Sukurkite KV namespace:
+#    wrangler kv namespace create CATALOG_KV
+# 2. Įrašykite gautą "id" žemiau (vietoje REPLACE_WITH_KV_NAMESPACE_ID):
+[[kv_namespaces]]
+binding = "CATALOG_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# 3. Nustatykite slaptažodį (NESAUGOKITE jo šiame faile):
+#    wrangler secret put ADMIN_PASSWORD
+[vars]
+ALLOWED_ORIGINS = "https://pijuspestininkas-collab.github.io,http://127.0.0.1:8768,http://localhost:8768,http://127.0.0.1:8773,http://localhost:8773"
