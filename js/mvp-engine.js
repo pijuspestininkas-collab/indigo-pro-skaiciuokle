@@ -6,16 +6,22 @@
 
   const TABS = [
     {
-      id: "foil",
-      label: "Spauda su aukso folija (ChromaPrint)",
-      shortLabel: "Aukso folija (ChromaPrint)",
-      url: "https://chromaprint.lt/lt/ulotki-zlocone",
+      id: "indigo",
+      label: "Indigo PRO kainoraštis",
+      shortLabel: "Indigo PRO kainoraštis",
+      url: null,
     },
     {
       id: "sirma",
-      label: "Indigo PRO spauda (sirma.lt kainos)",
-      shortLabel: "Indigo PRO spauda",
+      label: "sirma.lt",
+      shortLabel: "sirma.lt",
       url: "https://www.sirma.lt/",
+    },
+    {
+      id: "foil",
+      label: "chromaprint.lt · Aukso folija",
+      shortLabel: "chromaprint.lt",
+      url: "https://chromaprint.lt/lt/ulotki-zlocone",
     },
   ];
 

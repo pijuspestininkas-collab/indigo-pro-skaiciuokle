@@ -52,7 +52,7 @@
 <body>
   <h1>INDIGO PRO MVP 2.0 · Automatiniai testai</h1>
   <p class="sub">
-    2 langai (Aukso folija + Indigo PRO / sirma.lt), 30 % / 50 % nuolaidos, 21 % PVM, juodraščio Undo, post-publish Restore ir loadCatalog() fallback.
+    3 ryškūs langai (Indigo PRO kainoraštis · sirma.lt · chromaprint.lt), 30 % / 50 % nuolaidos, 21 % PVM, juodraščio Undo, post-publish Restore ir loadCatalog() fallback.
   </p>
   <div id="summary" class="summary">Vykdomi testai...</div>
   <div id="output"></div>
@@ -93,19 +93,22 @@
       }
 
       try {
-        // 0. 2 TOP TABS
-        group("0. 2 atskiri viršutiniai langai");
+        // 0. 3 PROMINENT TOP TABS
+        group("0. 3 ryškūs viršutiniai langai");
         assert(
-          "Sukonfigūruoti tiksliai 2 langai: foil (Aukso folija) ir sirma (Indigo PRO / sirma.lt)",
+          "Sukonfigūruoti tiksliai 3 langai: indigo (Indigo PRO kainoraštis), sirma (https://www.sirma.lt/) ir foil (https://chromaprint.lt/lt/ulotki-zlocone)",
           Array.isArray(E.TABS) &&
-            E.TABS.length === 2 &&
-            E.TABS[0].id === "foil" &&
-            E.TABS[1].id === "sirma",
+            E.TABS.length === 3 &&
+            E.TABS[0].id === "indigo" &&
+            E.TABS[1].id === "sirma" &&
+            E.TABS[1].url === "https://www.sirma.lt/" &&
+            E.TABS[2].id === "foil" &&
+            E.TABS[2].url === "https://chromaprint.lt/lt/ulotki-zlocone",
           E.TABS.map((t) => t.id).join(" · ")
         );
 
-        // 1. TAB 1: CHROMAPRINT FOIL (7 JSONs + Control Points)
-        group("1 langas · Spauda su aukso folija (ChromaPrint 7 JSON)");
+        // 1. WINDOW 3: CHROMAPRINT FOIL (7 JSONs + Control Points)
+        group("3 langas · chromaprint.lt aukso folija (7 JSON)");
 
         const foilDatasets = {};
         for (const p of E.FOIL_PRODUCTS) {
@@ -179,8 +182,8 @@
           rec75.params.color + " / " + rec75.params.foil
         );
 
-        // 2. TAB 2: INDIGO PRO EXCEL + SIRMA.LT
-        group("2 langas · Indigo PRO vidiniai kainynai ir realios sirma.lt kainos");
+        // 2. WINDOW 1 & WINDOW 2: INDIGO PRO EXCEL + SIRMA.LT
+        group("1 ir 2 langai · Indigo PRO kainoraštis ir realios sirma.lt kainos");
 
         const stdData = await loadJson("standartine-spauda");
         const uv3dData = await loadJson("3d-uv-lakavimas");

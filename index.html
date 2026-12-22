@@ -21,18 +21,18 @@
         </div>
         <div class="header-right">
           <span class="sync-pill" id="syncStatusPill">Kraunamas kainoraštis...</span>
-          <span class="source-pill" id="headerSourcePill">1 · Aukso folija</span>
+          <span class="source-pill" id="headerSourcePill">1 · Indigo PRO kainoraštis</span>
           <button type="button" class="btn-editor-trigger" id="btnOpenEditor">Redaguoti kainoraštį</button>
         </div>
       </div>
 
-      <!-- 2 PROMINENT, HIGH-CONTRAST TOP WINDOWS / TABS -->
-      <nav class="main-tabs main-tabs-2" id="mainTabs" role="tablist" aria-label="Skaičiuoklės langai">
-        <button type="button" class="main-tab is-active" data-tab="foil" role="tab" aria-selected="true">
+      <!-- 3 PROMINENT, HIGH-CONTRAST TOP WINDOWS / TABS -->
+      <nav class="main-tabs" id="mainTabs" role="tablist" aria-label="Skaičiuoklės langai">
+        <button type="button" class="main-tab is-active" data-tab="indigo" role="tab" aria-selected="true">
           <span class="tab-num">1</span>
           <span class="tab-body">
-            <span class="tab-title">Spauda su aukso folija (ChromaPrint)</span>
-            <span class="tab-sub">7 patvirtinti chromaprint.lt JSON · kainos be PVM</span>
+            <span class="tab-title">Indigo PRO kainoraštis</span>
+            <span class="tab-sub">Oficialūs kainynai · 5 gaminiai (be PVM)</span>
           </span>
           <span class="tab-state" aria-hidden="true">Aktyvus</span>
         </button>
@@ -40,8 +40,17 @@
         <button type="button" class="main-tab" data-tab="sirma" role="tab" aria-selected="false">
           <span class="tab-num">2</span>
           <span class="tab-body">
-            <span class="tab-title">Indigo PRO spauda (sirma.lt kainos)</span>
-            <span class="tab-sub">615 sirma.lt įrašų + vidiniai Indigo PRO kainynai · be PVM</span>
+            <span class="tab-title">sirma.lt</span>
+            <span class="tab-sub">www.sirma.lt · 11 su kaina, 7 užklausa</span>
+          </span>
+          <span class="tab-state" aria-hidden="true">Atidaryti</span>
+        </button>
+
+        <button type="button" class="main-tab" data-tab="foil" role="tab" aria-selected="false">
+          <span class="tab-num">3</span>
+          <span class="tab-body">
+            <span class="tab-title">chromaprint.lt · Aukso folija</span>
+            <span class="tab-sub">chromaprint.lt/lt/ulotki-zlocone · 7 gaminiai</span>
           </span>
           <span class="tab-state" aria-hidden="true">Atidaryti</span>
         </button>
@@ -54,13 +63,12 @@
       </div>
     </div>
 
-    <!-- Product strip (plus compact Tab 2 filter bar) -->
+    <!-- Product strip (plus compact sirma.lt filter bar on Window 2) -->
     <div class="product-strip-wrap">
       <div class="sirma-toolbar is-hidden" id="sirmaToolbar">
-        <div class="filter-pills" id="sirmaFilters" role="group" aria-label="Filtruoti Indigo PRO spaudos gaminius">
-          <button type="button" class="filter-btn is-active" data-filter="all">Visi (19)</button>
-          <button type="button" class="filter-btn" data-filter="indigo">Indigo PRO kainynai (5)</button>
-          <button type="button" class="filter-btn" data-filter="sirma">sirma.lt (11)</button>
+        <div class="filter-pills" id="sirmaFilters" role="group" aria-label="Filtruoti sirma.lt gaminius">
+          <button type="button" class="filter-btn is-active" data-filter="all">Visi (18)</button>
+          <button type="button" class="filter-btn" data-filter="priced">Su vieša kaina (11)</button>
           <button type="button" class="filter-btn" data-filter="quote">Tik užklausa (7)</button>
           <button type="button" class="filter-btn" data-filter="outdoor">Lauko reklama</button>
         </div>
@@ -68,7 +76,7 @@
           type="search"
           id="sirmaSearchInput"
           class="catalog-search"
-          placeholder="Paieška: skrajutės, 3D UV, tentai, 2027..."
+          placeholder="Paieška: skrajutės, tentai, 2027..."
           aria-label="Greita gaminio paieška"
         >
       </div>
