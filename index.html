@@ -64,15 +64,52 @@
   </header>
 
   <main class="app-shell">
+    <!-- TOP PRIORITY SECTION EVERYWHERE (DESKTOP & MOBILE, TAB 1 & TAB 2): TIRAŽAS -->
+    <section class="tiers-top-panel" id="tiersSection" aria-label="Tiražo pasirinkimas ir kainos">
+      <div class="tiers-top-head">
+        <div class="tiers-top-title-group">
+          <h2 class="block-title" id="qtySectionTitle">Tiražas</h2>
+          <span class="block-hint" id="qtyRangeHint">Iki 1 000 vnt.</span>
+        </div>
+
+        <div class="tiers-top-tools">
+          <button type="button" class="mini-btn is-hidden" id="btnToggleLargeTiers" aria-pressed="false">
+            Rodyti &gt; 1 000
+          </button>
+          <form class="custom-qty-inline" id="customQtyForm" novalidate>
+            <input
+              type="number"
+              id="customQtyInput"
+              class="custom-qty-input"
+              min="1"
+              step="1"
+              placeholder="Nuosavas tiražas (pvz., 750)"
+              aria-label="Nuosavas tiražas arba plotas"
+            >
+            <button type="submit" class="btn-black" id="customQtyBtn">Pridėti</button>
+          </form>
+        </div>
+      </div>
+
+      <div id="customQtyErr" class="custom-qty-err is-hidden"></div>
+
+      <div class="tier-cards-grid" id="tierList" role="radiogroup" aria-label="Tiražų kainos">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- 2-COLUMN WORKSPACE BELOW TIRAŽAS: LEFT = PARAMETERS, RIGHT = INTERNAL PRICING & FORMULA -->
     <div class="workspace-grid">
-      <!-- LEFT COLUMN: CONFIGURATOR -->
       <section class="config-panel" id="configPanel" aria-label="Gaminio konfigūratorius">
         <!-- Populated dynamically -->
       </section>
 
-      <!-- RIGHT COLUMN: PARTNER/INTERNAL BAR, FORMULA, INTERPOLATION, ALL TIERS -->
-      <section class="prices-panel" aria-label="Kainodara ir tiražai">
+      <section class="prices-panel" aria-label="Vidinė kainodara ir formulė">
         <div class="internal-bar" id="internalBar">
+          <div class="block-head">
+            <h2 class="block-title">Vidinė kainodara</h2>
+            <span class="block-hint">Išsaugoma atskirai kiekvienam langui</span>
+          </div>
           <div class="internal-row">
             <div class="ctrl-group">
               <span class="ctrl-label">Režimas</span>
@@ -123,32 +160,9 @@
           <span class="formula-text" id="formulaText">—</span>
         </div>
 
-        <!-- Custom Interpolated Quantity Bar -->
-        <form class="custom-qty-bar" id="customQtyForm" novalidate>
-          <input
-            type="number"
-            id="customQtyInput"
-            class="custom-qty-input"
-            min="0.1"
-            step="any"
-            placeholder="Nuosavas tiražas (pvz., 750)"
-            aria-label="Nuosavas tiražas arba plotas"
-          >
-          <button type="submit" class="btn-black" id="customQtyBtn">Pridėti</button>
-          <div id="customQtyErr" class="custom-qty-err is-hidden"></div>
-        </form>
-
-        <!-- All Tiers List OR Quote-Only Empty Panel -->
-        <div id="tiersContainer">
-          <div class="tier-list-head" id="tierListHead">
-            <div id="qtyColHead">Tiražas</div>
-            <div class="align-right">Galutinė kaina</div>
-            <div class="align-right">Vieneto kaina</div>
-            <div class="align-right" id="internalColHead">Bazė ir marža</div>
-          </div>
-          <div class="tier-list" id="tierList" role="radiogroup" aria-label="Tiražų kainos">
-            <!-- Populated dynamically -->
-          </div>
+        <!-- Active Selection Summary Card (Margin & Breakdown) -->
+        <div class="summary-card" id="activeSummaryCard" aria-label="Aktyvaus tiražo išklotinė">
+          <!-- Populated dynamically -->
         </div>
       </section>
     </div>

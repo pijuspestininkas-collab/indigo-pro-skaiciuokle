@@ -463,6 +463,19 @@
           interp.tier ? interp.tier.basePrice.toFixed(2) + " €" : interp.error
         );
 
+        const capFoil = E.filterVisibleTiers(E.getFoilTiers(p13b, recNoUv.item), false, "1000");
+        const capInd = E.filterVisibleTiers(indFly.tiers, false, "1000");
+        const expInd = E.filterVisibleTiers(indFly.tiers, true, "1000");
+        assert(
+          "Numatytasis tiražo ribojimas iki 1 000 vnt.: folija rodo [50..1000] (5 vnt.), Skrajutės [100..1000] (5 vnt.), išskleidus — visus 10",
+          capFoil.visible.length === 5 &&
+            capFoil.visible[capFoil.visible.length - 1].volume === 1000 &&
+            capInd.visible.length === 5 &&
+            capInd.hiddenCount === 5 &&
+            expInd.visible.length === 10,
+          "folija=" + capFoil.visible.length + ", skraj=" + capInd.visible.length + " (+" + capInd.hiddenCount + ")"
+        );
+
         const offerTab1 = E.buildClientOfferText({
           productTitle: "Lankstinukai / Kuponai su aukso folija",
           qtyDisplay: "1 000 vnt.",

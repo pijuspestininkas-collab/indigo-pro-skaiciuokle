@@ -2,6 +2,7 @@
   "use strict";
 
   const VAT_RATE = 0.21;
+  const MAX_DEFAULT_QTY = 1000;
 
   const TABS = [
     {
@@ -1112,8 +1113,31 @@
     return lines.join("\n");
   }
 
+  function filterVisibleTiers(tiers, showLarge, activeKey) {
+    if (!Array.isArray(tiers)) return { visible: [], hiddenCount: 0, maxHiddenQty: 0 };
+    const largeTiers = tiers.filter((t) => {
+      const q = t.rawQty != null ? t.rawQty : t.volume;
+      return q > MAX_DEFAULT_QTY;
+    });
+    if (showLarge || !largeTiers.length) {
+      return { visible: tiers, hiddenCount: 0, maxHiddenQty: 0 };
+    }
+    // Auto-include activeKey even if > 1000, otherwise cap cleanly at <= 1000
+    const visible = tiers.filter((t) => {
+      const q = t.rawQty != null ? t.rawQty : t.volume;
+      return q <= MAX_DEFAULT_QTY || t.key === activeKey;
+    });
+    const maxHiddenQty = largeTiers.reduce((m, t) => Math.max(m, t.rawQty != null ? t.rawQty : t.volume), 0);
+    return {
+      visible: visible.length ? visible : tiers,
+      hiddenCount: Math.max(0, tiers.length - visible.length),
+      maxHiddenQty,
+    };
+  }
+
   root.IndigoEngine = {
     VAT_RATE,
+    MAX_DEFAULT_QTY,
     TABS,
     FOIL_PRODUCTS,
     INDIGO_EXCEL_PRODUCTS,
@@ -1132,6 +1156,7 @@
     computeSirmaTiers,
     getAvailableUnitsForSirma,
     computeIndigoExcelProduct,
+    filterVisibleTiers,
     interpolateTier,
     evaluatePricing,
     formatFormulaLine,

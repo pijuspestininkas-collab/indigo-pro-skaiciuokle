@@ -422,12 +422,199 @@ h1, h2, h3, .price-main, .footer-val {
   white-space: nowrap;
 }
 
+/* TOP FULL-WIDTH TIRAŽAS PANEL (EVERYWHERE AT TOP) */
+.tiers-top-panel {
+  margin-top: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  padding: 14px 16px;
+}
+
+.tiers-top-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.tiers-top-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tiers-top-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.custom-qty-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.custom-qty-inline .custom-qty-input {
+  width: 210px;
+  flex: 0 1 auto;
+  height: 34px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+}
+
+.custom-qty-inline .btn-black {
+  height: 34px;
+  padding: 0 14px;
+  font-size: 12.5px;
+}
+
+.tier-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 8px;
+}
+
+.tier-cards-grid.is-scrollable {
+  max-height: 295px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.tier-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.tier-card:hover:not(.is-active) {
+  border-color: var(--border-strong);
+  background: var(--surface-subtle);
+}
+
+.tier-card.is-active {
+  border: 2px solid var(--ink);
+  padding: 9px 11px;
+  background: var(--surface);
+}
+
+.tier-card.is-below-cost {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+}
+
+.tier-card.is-below-cost.is-active {
+  border: 2px solid var(--danger);
+}
+
+.tier-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tier-lead-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.tier-card-price {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tier-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.tier-card-foot .unit-price {
+  text-align: left;
+  font-size: 11.5px;
+}
+
+/* ACTIVE SUMMARY BREAKDOWN CARD */
+.summary-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  padding: 14px 16px;
+}
+
+.summary-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.summary-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}
+
+.summary-row.is-strong {
+  font-weight: 700;
+  color: var(--ink);
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.summary-val {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.summary-val.is-ok { color: var(--success); }
+.summary-val.is-low { color: var(--amber); }
+.summary-val.is-danger { color: var(--danger); font-weight: 700; }
+
+.cost-alert {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 /* MAIN 2-COLUMN WORKSPACE */
 .workspace-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
-  gap: 24px;
-  padding-top: 18px;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 20px;
+  padding-top: 16px;
   align-items: start;
 }
 
@@ -1312,19 +1499,47 @@ h1, h2, h3, .price-main, .footer-val {
     display: none;
   }
 
-  .tier-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px 10px;
+  .tiers-top-panel {
+    margin-top: 12px;
     padding: 12px;
   }
 
-  .tier-row.is-active {
-    padding: 11px;
+  .tiers-top-tools {
+    width: 100%;
   }
 
-  .unit-price {
-    text-align: left;
-    font-size: 12px;
+  .custom-qty-inline {
+    width: 100%;
+  }
+
+  .custom-qty-inline .custom-qty-input {
+    flex: 1 1 auto;
+    width: auto;
+    height: 44px;
+  }
+
+  .custom-qty-inline .btn-black {
+    height: 44px;
+  }
+
+  .tier-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .tier-card {
+    padding: 10px;
+    min-height: 76px;
+  }
+
+  .tier-card.is-active {
+    padding: 9px;
+  }
+
+  .tier-card-foot {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
   }
 
   .sticky-footer-inner {
