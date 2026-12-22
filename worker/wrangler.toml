@@ -17,4 +17,4 @@ id = "ffe80a04bf094d188d221e22810b90d1"
 
 # Slaptažodis saugomas kaip Cloudflare Worker secret (`ADMIN_PASSWORD`) — niekada šiame faile.
 [vars]
-ALLOWED_ORIGINS = "https://pijuspestininkas-collab.github.io,http://127.0.0.1:8768,http://localhost:8768,http://127.0.0.1:8773,http://localhost:8773,http://127.0.0.1:8774,http://localhost:8774"
+ALLOWED_ORIGINS = "https://indigopro.pages.dev,https://pijuspestininkas-collab.github.io,http://127.0.0.1:8768,http://localhost:8768,http://127.0.0.1:8773,http://localhost:8773,http://127.0.0.1:8774,http://localhost:8774"

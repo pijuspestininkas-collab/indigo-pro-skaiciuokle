@@ -2,8 +2,9 @@
 
 Greita, minimalistinė vidinė vadybininkų kainų skaičiuoklė UAB „Indigo projektai“ (Indigo PRO), padalyta į **3 ryškius viršutinius langus** su slaptažodžiu apsaugotu **kainoraščio redaktoriumi** ir aktyviu **Cloudflare Worker + KV** bendru komandos sinchronizavimu.
 
-- **Gyva versija (GitHub Pages):** https://pijuspestininkas-collab.github.io/indigo-pro-skaiciuokle/
-- **Automatiniai testai:** https://pijuspestininkas-collab.github.io/indigo-pro-skaiciuokle/tests/test_pricing.html
+- **Pagrindinė gyva nuoroda (Cloudflare Pages):** https://indigopro.pages.dev/
+- **Automatiniai testai:** https://indigopro.pages.dev/tests/test_pricing.html
+- **Atsarginė nuoroda (GitHub Pages):** https://pijuspestininkas-collab.github.io/indigo-pro-skaiciuokle/
 - **Sinchronizavimo API (Cloudflare Worker):** https://indigo-pro-catalog-api.indigo-pro.workers.dev/api/catalog
 - **Serverio diegimo aprašymas:** [SETUP_CLOUDFLARE.md](SETUP_CLOUDFLARE.md)
 
