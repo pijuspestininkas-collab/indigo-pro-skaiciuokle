@@ -52,7 +52,7 @@
 <body>
   <h1>INDIGO PRO · 3 langų skaičiuoklės automatiniai testai</h1>
   <p class="sub">
-    1 langas: Indigo PRO kainoraštis (kainynas 2025 02 26.xlsx, 3D UV lakavimo kainos-IND-0.xls) · 2 langas: Spauda su aukso folija (7 ChromaPrint JSON) · 3 langas: realios viešos sirma.lt kainos.
+    1 langas: Indigo PRO kainoraštis · 2 langas: sirma.lt · 3 langas: chromaprint.lt aukso folija.
   </p>
   <div id="summary" class="summary">Vykdomi testai...</div>
   <div id="output"></div>
@@ -91,19 +91,21 @@
 
       try {
         // 0. 3 TOP TABS VERIFICATION
-        group("0. 3 atskiri langai (Indigo PRO kainoraštis · Spauda su aukso folija · sirma.lt)");
+        group("0. 3 ryškūs langai (Indigo PRO kainoraštis · sirma.lt · chromaprint.lt)");
         assert(
-          "Sukonfigūruoti tiksliai 3 atskiri langai: indigo, foil, sirma",
+          "Sukonfigūruoti tiksliai 3 atskiri langai tvarka: indigo, sirma, foil",
           Array.isArray(E.TABS) &&
             E.TABS.length === 3 &&
             E.TABS[0].id === "indigo" &&
-            E.TABS[1].id === "foil" &&
-            E.TABS[2].id === "sirma",
+            E.TABS[1].id === "sirma" &&
+            E.TABS[2].id === "foil" &&
+            E.TABS[1].url === "https://www.sirma.lt/" &&
+            E.TABS[2].url === "https://chromaprint.lt/lt/ulotki-zlocone",
           E.TABS.map((t) => t.id).join(" · ")
         );
 
-        // 1. TAB 2: CHROMAPRINT FOIL (7 JSONs + Control Points)
-        group("2 langas · Spauda su aukso folija (ChromaPrint 7 JSON)");
+        // 1. TAB 3: CHROMAPRINT FOIL (7 JSONs + Control Points)
+        group("3 langas · chromaprint.lt aukso folija (7 JSON)");
 
         const foilDatasets = {};
         for (const p of E.FOIL_PRODUCTS) {
@@ -263,8 +265,8 @@
           "50,00 € / 272,00 €"
         );
 
-        // 2B. TAB 3: SIRMA.LT REAL PUBLIC PRICES + STRICT QUOTE-ONLY AUDIT
-        group("3 langas · sirma.lt kainos (tik realios viešos lentelės)");
+        // 2B. TAB 2: SIRMA.LT REAL PUBLIC PRICES + STRICT QUOTE-ONLY AUDIT
+        group("2 langas · sirma.lt (tik realios viešos lentelės)");
 
         const sirma = await loadJson("sirma-kainos");
         const byId = Object.fromEntries((sirma.products || []).map((p) => [p.id, p]));

@@ -105,6 +105,8 @@
     headerSourcePill: document.getElementById("headerSourcePill"),
     headerMeta: document.getElementById("headerMeta"),
     mainTabs: document.getElementById("mainTabs"),
+    windowContextLabel: document.getElementById("windowContextLabel"),
+    windowContextLink: document.getElementById("windowContextLink"),
     sirmaToolbar: document.getElementById("sirmaToolbar"),
     sirmaFilters: document.getElementById("sirmaFilters"),
     sirmaSearchInput: document.getElementById("sirmaSearchInput"),
@@ -430,13 +432,18 @@
       const isAct = btn.dataset.tab === state.activeTab;
       btn.classList.toggle("is-active", isAct);
       btn.setAttribute("aria-selected", isAct ? "true" : "false");
+      const badge = btn.querySelector(".tab-state");
+      if (badge) badge.textContent = isAct ? "Aktyvus" : "Atidaryti";
     });
 
     // TAB 1: Indigo PRO kainoraštis (5 official Excel products)
     if (state.activeTab === "indigo") {
       els.sirmaToolbar.classList.add("is-hidden");
-      els.headerSourcePill.textContent = "Indigo PRO kainoraštis";
+      els.headerSourcePill.textContent = "1 · Indigo PRO kainoraštis";
       els.headerSourcePill.classList.remove("is-outline");
+      els.windowContextLabel.textContent = "1 langas · Indigo PRO kainoraštis (5 gaminiai)";
+      els.windowContextLink.innerHTML =
+        "Šaltiniai: <code>kainynas 2025 02 26.xlsx</code> · <code>3D UV lakavimo kainos-IND-0.xls</code>";
 
       els.productStrip.innerHTML = INDIGO_ORDER.map((id) => {
         const meta = E.INDIGO_EXCEL_PRODUCTS[id];
@@ -456,11 +463,14 @@
       return;
     }
 
-    // TAB 2: Spauda su aukso folija (7 ChromaPrint JSON products)
+    // TAB 3: chromaprint.lt · Aukso folija (7 ChromaPrint JSON products)
     if (state.activeTab === "foil") {
       els.sirmaToolbar.classList.add("is-hidden");
-      els.headerSourcePill.textContent = "ChromaPrint JSON (7 gaminiai)";
+      els.headerSourcePill.textContent = "3 · chromaprint.lt";
       els.headerSourcePill.classList.remove("is-outline");
+      els.windowContextLabel.textContent = "3 langas · chromaprint.lt aukso folija (7 gaminiai)";
+      els.windowContextLink.innerHTML =
+        'Šaltinis: <a href="https://chromaprint.lt/lt/ulotki-zlocone" target="_blank" rel="noopener noreferrer">https://chromaprint.lt/lt/ulotki-zlocone</a>';
 
       els.productStrip.innerHTML = E.FOIL_PRODUCTS.map((p) => {
         const active = p.slug === state.foilSlug;
@@ -479,14 +489,18 @@
       return;
     }
 
-    // TAB 3: sirma.lt kainos (18 audited products)
+    // TAB 2: sirma.lt (18 audited products)
     els.sirmaToolbar.classList.remove("is-hidden");
     const products = (state.sirmaData && state.sirmaData.products) || [];
     const pricedCount = products.filter((p) => p.hasPublicPrices).length;
     const quoteCount = products.length - pricedCount;
 
-    els.headerSourcePill.textContent = "sirma.lt viešos lentelės";
+    els.headerSourcePill.textContent = "2 · sirma.lt";
     els.headerSourcePill.classList.add("is-outline");
+    els.windowContextLabel.textContent =
+      "2 langas · sirma.lt (" + pricedCount + " su vieša kaina, " + quoteCount + " tik užklausa)";
+    els.windowContextLink.innerHTML =
+      'Šaltinis: <a href="https://www.sirma.lt/" target="_blank" rel="noopener noreferrer">https://www.sirma.lt/</a>';
 
     els.sirmaFilters.querySelectorAll(".filter-btn").forEach((btn) => {
       const f = btn.dataset.filter;

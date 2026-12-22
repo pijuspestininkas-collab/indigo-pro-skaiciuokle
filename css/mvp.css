@@ -157,64 +157,149 @@ h1, h2, h3, .price-main, .footer-val {
   color: var(--ink-muted);
 }
 
-/* 3 MAIN WINDOW TABS */
+/* 3 PROMINENT HIGH-CONTRAST WINDOW CARDS */
 .main-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: -1px;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #f3f4f6;
+  border: 1px solid var(--border-strong);
+  margin-bottom: 10px;
 }
 
 .main-tab {
+  width: 100%;
+  min-width: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 9px;
-  padding: 11px 16px;
-  min-height: 44px;
-  border: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
-  background: var(--surface-subtle);
-  color: var(--ink-secondary);
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 13px 15px;
+  min-height: 64px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
   font-family: "Plus Jakarta Sans", "Inter", sans-serif;
-  font-size: 13.5px;
-  font-weight: 700;
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  text-align: left;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .main-tab:hover:not(.is-active) {
-  background: var(--surface-hover);
-  color: var(--ink);
+  border-color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 2px 8px rgba(17, 17, 17, 0.08);
 }
 
 .main-tab.is-active {
-  background: var(--surface);
-  color: var(--ink);
-  border-color: var(--ink);
-  border-width: 2px 2px 0 2px;
-  padding: 10px 15px 12px;
-  position: relative;
-  z-index: 2;
+  background: var(--ink);
+  color: #ffffff;
+  border: 2px solid var(--ink);
+  padding: 12.5px 14.5px;
+  box-shadow: 0 4px 12px rgba(17, 17, 17, 0.18);
 }
 
 .tab-num {
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
-  background: var(--border);
-  color: var(--ink-secondary);
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: #f3f4f6;
+  border: 1px solid var(--border-strong);
+  color: var(--ink);
   display: inline-grid;
   place-items: center;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
   flex-shrink: 0;
 }
 
 .main-tab.is-active .tab-num {
-  background: var(--ink);
+  background: #ffffff;
+  border-color: #ffffff;
+  color: var(--ink);
+}
+
+.tab-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.tab-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab-sub {
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.main-tab.is-active .tab-sub {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.tab-state {
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 3px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.main-tab.is-active .tab-state {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.35);
   color: #ffffff;
+}
+
+.window-context-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 0 2px 10px;
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+
+.window-context-label {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.window-context-link {
+  color: var(--ink-muted);
+}
+
+.window-context-link a {
+  color: var(--ink);
+  font-weight: 600;
+  text-underline-offset: 2px;
 }
 
 /* PRODUCT STRIP & SIRMA TOOLBAR */
@@ -1426,23 +1511,31 @@ h1, h2, h3, .price-main, .footer-val {
   }
 
   .main-tabs {
-    grid-template-columns: 1fr;
-    gap: 6px;
-    padding-bottom: 8px;
-    margin-bottom: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px;
+    margin-bottom: 8px;
   }
 
   .main-tab {
     justify-content: flex-start;
-    border-radius: var(--radius-sm);
-    font-size: 13px;
-    min-height: 44px;
+    border-radius: var(--radius-md);
+    min-height: 56px;
     padding: 10px 12px;
   }
 
   .main-tab.is-active {
     border-width: 2px;
-    padding: 9px 11px;
+    padding: 9.5px 11.5px;
+  }
+
+  .tab-title {
+    font-size: 14px;
+  }
+
+  .window-context-bar {
+    padding: 0 2px 8px;
+    font-size: 11.5px;
   }
 
   .sirma-toolbar {

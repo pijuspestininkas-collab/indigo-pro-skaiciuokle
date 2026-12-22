@@ -9,16 +9,19 @@
       id: "indigo",
       label: "Indigo PRO kainoraštis",
       shortLabel: "Indigo PRO kainoraštis",
-    },
-    {
-      id: "foil",
-      label: "Spauda su aukso folija",
-      shortLabel: "Aukso folija",
+      url: null,
     },
     {
       id: "sirma",
-      label: "sirma.lt kainos",
+      label: "sirma.lt",
       shortLabel: "sirma.lt",
+      url: "https://www.sirma.lt/",
+    },
+    {
+      id: "foil",
+      label: "chromaprint.lt · Aukso folija",
+      shortLabel: "chromaprint.lt",
+      url: "https://chromaprint.lt/lt/ulotki-zlocone",
     },
   ];
 

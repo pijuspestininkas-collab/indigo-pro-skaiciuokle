@@ -25,21 +25,41 @@
         </div>
       </div>
 
-      <!-- 3 COMPLETELY SEPARATED TOP WINDOWS / TABS -->
+      <!-- 3 PROMINENT, HIGH-CONTRAST WINDOW CARDS -->
       <nav class="main-tabs" id="mainTabs" role="tablist" aria-label="Skaičiuoklės langai">
         <button type="button" class="main-tab is-active" data-tab="indigo" role="tab" aria-selected="true">
           <span class="tab-num">1</span>
-          <span>Indigo PRO kainoraštis</span>
+          <span class="tab-body">
+            <span class="tab-title">Indigo PRO kainoraštis</span>
+            <span class="tab-sub">5 gaminiai · Oficialūs Excel kainynai</span>
+          </span>
+          <span class="tab-state" aria-hidden="true">Aktyvus</span>
         </button>
-        <button type="button" class="main-tab" data-tab="foil" role="tab" aria-selected="false">
-          <span class="tab-num">2</span>
-          <span>Spauda su aukso folija</span>
-        </button>
+
         <button type="button" class="main-tab" data-tab="sirma" role="tab" aria-selected="false">
+          <span class="tab-num">2</span>
+          <span class="tab-body">
+            <span class="tab-title">sirma.lt</span>
+            <span class="tab-sub">sirma.lt · 11 su vieša kaina, 7 užklausa</span>
+          </span>
+          <span class="tab-state" aria-hidden="true">Atidaryti</span>
+        </button>
+
+        <button type="button" class="main-tab" data-tab="foil" role="tab" aria-selected="false">
           <span class="tab-num">3</span>
-          <span>sirma.lt kainos</span>
+          <span class="tab-body">
+            <span class="tab-title">chromaprint.lt · Aukso folija</span>
+            <span class="tab-sub">chromaprint.lt · 7 aukso folijos gaminiai</span>
+          </span>
+          <span class="tab-state" aria-hidden="true">Atidaryti</span>
         </button>
       </nav>
+
+      <!-- Active window source bar with direct link -->
+      <div class="window-context-bar" id="windowContextBar">
+        <span class="window-context-label" id="windowContextLabel">Aktyvus langas: Indigo PRO kainoraštis</span>
+        <span class="window-context-link" id="windowContextLink">kainynas 2025 02 26.xlsx · 3D UV lakavimo kainos-IND-0.xls</span>
+      </div>
     </div>
 
     <!-- Product strip (plus compact sirma.lt filter bar when on Tab 3) -->
